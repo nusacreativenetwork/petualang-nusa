@@ -3,7 +3,7 @@
  * (single-file index.html + manifest + icons) is served from the
  * cache, so it plays FULLY OFFLINE. Bump CACHE on every release
  * that changes any shell file; old caches are deleted on activate. */
-var CACHE = 'petualang-v2';
+var CACHE = 'petualang-v3';
 var SHELL = [
   './',
   './index.html',
