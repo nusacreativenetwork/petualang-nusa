@@ -4,6 +4,16 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Petualang Nusa — RPG Pixel 2D Offline</title>
+<!-- PWA: installable + fully offline after the first visit (GitHub Pages
+     deployment). All references are relative; on file:// or portals
+     without these files they simply 404 and the game runs as before. -->
+<meta name="theme-color" content="#10131f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Petualang Nusa">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{width:100%;height:100%;background:#10131f;overflow:hidden;font-family:'Segoe UI',system-ui,sans-serif}
@@ -16,7 +26,7 @@
 <script>
 'use strict';
 /* ============================================================
-   PETUALANG NUSA v2.0 — RPG pixel offline rasa MMORPG
+   PETUALANG NUSA v2.0.1 — RPG pixel offline rasa MMORPG
    (pemain bot, chat kota, 5 zona, 2 boss, pet, pencapaian)
    Satu file, tanpa aset luar, canvas, WebAudio. Nusa Creative Network.
    Bagian: 1 Util&Data | 2 Save | 3 Audio | 4 State&Logika
@@ -96,21 +106,21 @@ const POTIONS=[
 
 /* Monster: stat dasar (diskalakan level zona). ranged = penyerang jarak jauh, fx = efek status dari serangannya */
 const MONSTERS={
- slime:{n:'Slime Lendir',hp:34,atk:6,def:1,spd:38,xp:14,gold:9,col:'#59d867',col2:'#2f9e44',shape:'slime'},
- goblin:{n:'Goblin Rimba',hp:52,atk:9,def:2,spd:56,xp:22,gold:16,col:'#7ac74f',col2:'#4a7c2f',shape:'goblin'},
- jamur:{n:'Jamur Beracun',hp:44,atk:8,def:3,spd:26,xp:18,gold:12,col:'#e26aa7',col2:'#a03a72',shape:'jamur',fx:'poison',fxP:0.35},
- skeleton:{n:'Tengkorak Gua',hp:95,atk:14,def:4,spd:50,xp:38,gold:26,col:'#e8e4d8',col2:'#9a958a',shape:'skeleton'},
- kelelawar:{n:'Kelelawar Kristal',hp:70,atk:16,def:2,spd:88,xp:34,gold:22,col:'#7a6ad0',col2:'#4a3f96',shape:'bat'},
- golem:{n:'Golem Batu',hp:170,atk:19,def:8,spd:30,xp:58,gold:40,col:'#8d99ae',col2:'#5c677d',shape:'golem'},
- iblis:{n:'Iblis Api Kecil',hp:150,atk:23,def:5,spd:66,xp:66,gold:48,col:'#ff7a3c',col2:'#c22e2e',shape:'imp',fx:'burn',fxP:0.35},
- naga:{n:'Salamander Lava',hp:210,atk:26,def:6,spd:58,xp:85,gold:60,col:'#e23b3b',col2:'#7a1f1f',shape:'naga'},
- kepiting:{n:'Kepiting Raksasa',hp:280,atk:30,def:10,spd:46,xp:112,gold:82,col:'#e2703a',col2:'#9a3f1f',shape:'crab'},
- ubur:{n:'Ubur-Ubur Sengat',hp:195,atk:28,def:5,spd:40,xp:106,gold:76,col:'#7ad0ff',col2:'#3e7fe2',shape:'jelly',ranged:true,fx:'poison',fxP:0.8},
- camar:{n:'Camar Garang',hp:205,atk:32,def:5,spd:96,xp:102,gold:70,col:'#eef2f5',col2:'#8a94a6',shape:'bat'},
- serigala:{n:'Serigala Salju',hp:330,atk:38,def:8,spd:94,xp:152,gold:96,col:'#dfe8ee',col2:'#7a8a99',shape:'wolf'},
- yeti:{n:'Yeti Puncak',hp:540,atk:44,def:12,spd:36,xp:215,gold:145,col:'#f2f5f7',col2:'#9ab6c4',shape:'golem',fx:'stun',fxP:0.25},
- dukun:{n:'Dukun Es Liar',hp:285,atk:40,def:7,spd:44,xp:172,gold:112,col:'#6ab8ff',col2:'#2c4a8a',shape:'imp',ranged:true,fx:'slow',fxP:0.8},
- boss:{n:'RAJA GOLEM LAVA',hp:1500,atk:30,def:9,spd:34,xp:600,gold:1500,col:'#ff5a2a',col2:'#5c1a1a',shape:'boss'},
+ slime:{n:'Slime Lendir',hp:34,atk:4,def:1,spd:38,xp:14,gold:9,col:'#59d867',col2:'#2f9e44',shape:'slime',atkScale:0.08},
+ goblin:{n:'Goblin Rimba',hp:52,atk:6,def:2,spd:56,xp:22,gold:16,col:'#7ac74f',col2:'#4a7c2f',shape:'goblin',atkScale:0.08},
+ jamur:{n:'Jamur Beracun',hp:44,atk:5,def:3,spd:26,xp:18,gold:12,col:'#e26aa7',col2:'#a03a72',shape:'jamur',fx:'poison',fxP:0.35,atkScale:0.08},
+ skeleton:{n:'Tengkorak Gua',hp:95,atk:14,def:4,spd:50,xp:38,gold:26,col:'#e8e4d8',col2:'#9a958a',shape:'skeleton',atkScale:0.12},
+ kelelawar:{n:'Kelelawar Kristal',hp:70,atk:15,def:2,spd:88,xp:34,gold:22,col:'#7a6ad0',col2:'#4a3f96',shape:'bat',atkScale:0.12},
+ golem:{n:'Golem Batu',hp:170,atk:19,def:8,spd:30,xp:58,gold:40,col:'#8d99ae',col2:'#5c677d',shape:'golem',atkScale:0.12},
+ iblis:{n:'Iblis Api Kecil',hp:150,atk:21,def:5,spd:66,xp:66,gold:48,col:'#ff7a3c',col2:'#c22e2e',shape:'imp',fx:'burn',fxP:0.35,atkScale:0.12},
+ naga:{n:'Salamander Lava',hp:210,atk:24,def:6,spd:58,xp:85,gold:60,col:'#e23b3b',col2:'#7a1f1f',shape:'naga',atkScale:0.12},
+ kepiting:{n:'Kepiting Raksasa',hp:280,atk:28,def:10,spd:46,xp:112,gold:82,col:'#e2703a',col2:'#9a3f1f',shape:'crab',atkScale:0.12},
+ ubur:{n:'Ubur-Ubur Sengat',hp:195,atk:26,def:5,spd:40,xp:106,gold:76,col:'#7ad0ff',col2:'#3e7fe2',shape:'jelly',ranged:true,fx:'poison',fxP:0.8,atkScale:0.12},
+ camar:{n:'Camar Garang',hp:205,atk:29,def:5,spd:96,xp:102,gold:70,col:'#eef2f5',col2:'#8a94a6',shape:'bat',atkScale:0.12},
+ serigala:{n:'Serigala Salju',hp:330,atk:36,def:8,spd:94,xp:152,gold:96,col:'#dfe8ee',col2:'#7a8a99',shape:'wolf',atkScale:0.12},
+ yeti:{n:'Yeti Puncak',hp:540,atk:42,def:12,spd:36,xp:215,gold:145,col:'#f2f5f7',col2:'#9ab6c4',shape:'golem',fx:'stun',fxP:0.25,atkScale:0.10},
+ dukun:{n:'Dukun Es Liar',hp:285,atk:38,def:7,spd:44,xp:172,gold:112,col:'#6ab8ff',col2:'#2c4a8a',shape:'imp',ranged:true,fx:'slow',fxP:0.8,atkScale:0.10},
+ boss:{n:'RAJA GOLEM LAVA',hp:1500,atk:30,def:9,spd:34,xp:600,gold:1500,col:'#ff5a2a',col2:'#5c1a1a',shape:'boss',atkScale:0.12},
  boss2:{n:'NAGA ES PURBA',hp:3200,atk:52,def:14,spd:40,xp:2200,gold:4200,col:'#7ad0ff',col2:'#1f4a7a',shape:'boss2',scale:0.12},
 };
 /* Zona: ukuran peta (tile), level monster, daftar monster, target populasi */
@@ -212,7 +222,7 @@ const HOWTO={
 /* Kurva XP & rumus tempur (murni, bisa dites) */
 const xpNeed=lv=>Math.round(40*Math.pow(lv,1.55)+20*lv);
 function dmgCalc(atk,def,mult){const base=Math.max(1,(atk-def*0.6))*(mult||1);return Math.max(1,Math.round(base*rnd(0.85,1.15)));}
-function monStat(type,lv){const b=MONSTERS[type];const sc=b.scale!=null?b.scale:0.22;const s=1+(lv-1)*sc;return{hp:Math.round(b.hp*s),atk:Math.round(b.atk*s),def:Math.round(b.def*s),xp:Math.round(b.xp*s),gold:Math.round(b.gold*s)};}
+function monStat(type,lv){const b=MONSTERS[type];const sc=b.scale!=null?b.scale:0.22;const asc=b.atkScale!=null?b.atkScale:sc;const s=1+(lv-1)*sc;const sa=1+(lv-1)*asc;return{hp:Math.round(b.hp*s),atk:Math.round(b.atk*sa),def:Math.round(b.def*s),xp:Math.round(b.xp*s),gold:Math.round(b.gold*s)};} // v2.0.1: damage monster diskalakan landai (atkScale) agar tidak melonjak di level rendah; HP tetap curam
 function botZoneForLevel(lv){return lv>=17?'es':lv>=13?'pantai':lv>=9?'puncak':lv>=5?'gua':lv>=2?'hutan':'kota';}
 
 /* Dekorasi peta deterministik per zona + peta tabrakan (solid) */
@@ -220,26 +230,50 @@ function seeded(seed){let s=seed;return()=>{s=(s*1103515245+12345)%2147483648;re
 const HOUSES=[{x:4,y:4},{x:10,y:3},{x:20,y:3},{x:25,y:5},{x:4,y:18},{x:23,y:18},{x:11,y:20}];
 const DECO={};
 const SOLID_KINDS={tree:1,crystal:1,palm:1,pine:1};
+/* v2.0.1 — anti tabrakan hantu: tabrakan mengikuti GAMBAR.
+   1) Yang menghalangi hanya pangkal/batang dekor (kotak kecil di dasar sprite),
+      bukan satu petak 32px penuh — tajuk daun/kristal boleh dilewati kaki.
+   2) Petak jalan yang tergambar, portal + koridor pendekatnya, arena boss dan
+      posisi NPC dijamin bebas dekor solid (tidak digambar & tidak menghalangi).
+   3) Air mancur kota: pusat lingkaran tabrakan = pusat gambarnya persis.
+   4) Entitas memakai kotak KAKI kecil (lihat tryMove), bukan kotak badan penuh. */
+function pathRowOf(z){return Math.floor(ZONES[z].h/2)-1;}
+const CLEAR={};
+(function(){for(const z of Object.keys(ZONES)){const zn=ZONES[z];const set=new Set();
+ const add=(x,y)=>{if(x>=0&&y>=0&&x<zn.w&&y<zn.h)set.add(x+','+y);};
+ if(z==='kota'){for(let x=0;x<zn.w;x++){add(x,11);add(x,12);}for(let y=0;y<zn.h;y++){add(14,y);add(15,y);}for(const n of NPCS)add(n.x,n.y);}
+ else{const pr=pathRowOf(z);for(let x=0;x<zn.w;x++)add(x,pr);}
+ for(const p of PORTALS){const pr=z==='kota'?11:pathRowOf(z);
+  if(p.zone===z){for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)add(p.x+dx,p.y+dy);
+   for(let y=Math.min(pr,p.y);y<=Math.max(pr,p.y);y++)add(p.x,y);}
+  if(p.to===z){for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)add(p.tx+dx,p.ty+dy);
+   for(let y=Math.min(pr,p.ty);y<=Math.max(pr,p.ty);y++)add(p.tx,y);}}
+ for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)add(15+dx,7+dy); // arena boss
+ const prB=z==='kota'?11:pathRowOf(z);for(let y=Math.min(prB,7);y<=Math.max(prB,7);y++)add(15,y); // koridor jalan -> arena boss
+ CLEAR[z]=set;}})();
 (function(){const kinds={kota:['flower'],hutan:['tree'],gua:['crystal'],puncak:['lava'],pantai:['palm','palm','shell'],es:['pine','pine','snow']};
  Object.keys(ZONES).forEach((z,zi)=>{const zn=ZONES[z];const R=seeded(1234+zi*777);const arr=[];
-  for(let i=0;i<zn.w*zn.h/9;i++){arr.push({x:Math.floor(R()*zn.w),y:Math.floor(R()*zn.h),k:pick(kinds[z]),v:R()});}
+  for(let i=0;i<zn.w*zn.h/9;i++){const dx=Math.floor(R()*zn.w),dy=Math.floor(R()*zn.h),k=pick(kinds[z]),v=R();
+   if(SOLID_KINDS[k]&&CLEAR[z].has(dx+','+dy))continue; // jangan gambar penghalang di jalan/portal
+   arr.push({x:dx,y:dy,k,v});}
   DECO[z]=arr;});})();
-const SOLID={};
-(function(){for(const z of Object.keys(ZONES)){const set=new Set();
-  for(const d of DECO[z])if(SOLID_KINDS[d.k])set.add(d.x+','+d.y);
-  // jaga portal, titik spawn & arena boss tetap bersih
-  for(const p of PORTALS){if(p.zone===z)set.delete(p.x+','+p.y);if(p.to===z)set.delete(p.tx+','+p.ty);}
-  for(const c of [[15,7],[14,7],[16,7],[15,6],[15,8]])set.delete(c[0]+','+c[1]);
-  if(z==='kota')for(const n of NPCS)set.delete(n.x+','+n.y);
-  SOLID[z]=set;}})();
+/* Kotak tabrakan per jenis dekor [kiri,atas,kanan,bawah] relatif ke petak — sebesar bagian kokoh yang terlihat */
+const SOLID_BOX={tree:[3,13,29,32],crystal:[7,12,25,28],palm:[8,13,24,30],pine:[6,12,26,30]};
+const SOLID={};const SOLID_RECTS={};
+(function(){for(const z of Object.keys(ZONES)){const set=new Set();const map=new Map();
+  for(const d of DECO[z]){if(!SOLID_KINDS[d.k])continue;const key=d.x+','+d.y;if(CLEAR[z].has(key))continue;
+   const b=SOLID_BOX[d.k],X=d.x*TILE,Y=d.y*TILE;
+   map.set(key,{x0:X+b[0],y0:Y+b[1],x1:X+b[2],y1:Y+b[3]});set.add(key);}
+  SOLID[z]=set;SOLID_RECTS[z]=map;}})();
 function isSolidPx(z,x,y){const zn=ZONES[z];if(!zn)return true;const tx=Math.floor(x/TILE),ty=Math.floor(y/TILE);
  if(tx<0||ty<0||tx>=zn.w||ty>=zn.h)return true;
- if(SOLID[z].has(tx+','+ty))return true;
- if(z==='kota'){for(const hs of HOUSES){if(x>hs.x*TILE-4&&x<(hs.x+2)*TILE+4&&y>hs.y*TILE+6&&y<(hs.y+2)*TILE)return true;}
-  if(Math.hypot(x-(15*TILE+16),y-(10*TILE+16))<30)return true;}
+ const r=SOLID_RECTS[z].get(tx+','+ty);if(r&&x>=r.x0&&x<=r.x1&&y>=r.y0&&y<=r.y1)return true;
+ if(z==='kota'){for(const hs of HOUSES){if(x>=hs.x*TILE&&x<=(hs.x+2)*TILE&&y>=hs.y*TILE+14&&y<=hs.y*TILE+60)return true;} // tepat sebesar dinding tergambar
+  if(Math.hypot(x-15*TILE,y-10*TILE)<27)return true;} // pusat = pusat gambar air mancur (15,10), r gambar 26
  return false;}
-function hitSolid(z,x,y,r){return isSolidPx(z,x-r,y-r)||isSolidPx(z,x+r,y-r)||isSolidPx(z,x-r,y+r)||isSolidPx(z,x+r,y+r);}
-function tryMove(e,dx,dy,r,z){if(dx&&!hitSolid(z,e.x+dx,e.y,r))e.x+=dx;if(dy&&!hitSolid(z,e.x,e.y+dy,r))e.y+=dy;}
+/* Kotak tabrakan entitas: setengah-lebar hw, membentang vertikal dari y+y0 sampai y+y1 (area kaki) */
+function hitBox(z,cx,yTop,yBot,hw){return isSolidPx(z,cx-hw,yTop)||isSolidPx(z,cx+hw,yTop)||isSolidPx(z,cx-hw,yBot)||isSolidPx(z,cx+hw,yBot);}
+function tryMove(e,dx,dy,hw,y0,y1,z){if(dx&&!hitBox(z,e.x+dx,e.y+y0,e.y+y1,hw))e.x+=dx;if(dy&&!hitBox(z,e.x,e.y+y0+dy,e.y+y1+dy,hw))e.y+=dy;}
 
 /* ---------------- 2. SAVE (3 slot + migrasi v1) ---------------- */
 const SAVE_KEY_V1='PETUALANGNUSA_V1';
@@ -430,11 +464,11 @@ function updatePet(dt){const pet=G.pet;if(!pet)return;pet.ph+=dt*6;
  if(!pet.target||!G.mons.includes(pet.target)||pet.target.hp<=0){let bd=190;pet.target=null;for(const m of G.mons){const d=Math.hypot(m.x-pet.x,m.y-pet.y);if(d<bd){bd=d;pet.target=m;}}}
  const sp=165;
  if(pet.target){const m=pet.target;const d=Math.hypot(m.x-pet.x,m.y-pet.y);const a=Math.atan2(m.y-pet.y,m.x-pet.x);
-  if(d>pet.def.rng)tryMove(pet,Math.cos(a)*sp*dt,Math.sin(a)*sp*dt,8,G.zone);
+  if(d>pet.def.rng)tryMove(pet,Math.cos(a)*sp*dt,Math.sin(a)*sp*dt,6,2,10,G.zone);
   else{pet.atkT-=dt;if(pet.atkT<=0){pet.atkT=1.15;const atk=pet.def.atk+S.lv*pet.def.grow;
    if(pet.def.rng>60)G.projs.push({x:pet.x,y:pet.y-4,vx:Math.cos(a)*300,vy:Math.sin(a)*300,t:0,life:0.7,mult:1,atk,kind:'peck',from:'pet'});
    else hitMonster(m,1,{atk,noCrit:true,byPet:true,col:'#ffe9a8'});}}}
- else if(dP>40){const a=Math.atan2(G.y-pet.y,G.x-pet.x);tryMove(pet,Math.cos(a)*sp*dt,Math.sin(a)*sp*dt,8,G.zone);}
+ else if(dP>40){const a=Math.atan2(G.y-pet.y,G.x-pet.x);tryMove(pet,Math.cos(a)*sp*dt,Math.sin(a)*sp*dt,6,2,10,G.zone);}
  if(pet.def.heal){pet.healT-=dt;if(pet.healT<=0){pet.healT=6;if(!G.dead&&G.hp>0&&G.hp<pMaxHp()*0.65){const h=Math.round(pMaxHp()*0.05);G.hp=Math.min(pMaxHp(),G.hp+h);addDmg(G.x,G.y-34,'+'+h,'#8aff8a');addParts(G.x,G.y,'#8aff8a',8,60);}}}
  const zn=ZONES[G.zone];pet.x=clamp(pet.x,14,zn.w*TILE-14);pet.y=clamp(pet.y,14,zn.h*TILE-14);}
 function updateBots(dt){for(const b of G.bots){b.ph+=dt*4;if(b.bubT>0)b.bubT-=dt;
@@ -444,10 +478,10 @@ function updateBots(dt){for(const b of G.bots){b.ph+=dt*4;if(b.bubT>0)b.bubT-=dt
   if(!b.target||!G.mons.includes(b.target)){let bd=190;b.target=null;for(const m of G.mons){const d=Math.hypot(m.x-b.x,m.y-b.y);if(d<bd){bd=d;b.target=m;}}}
   const zn=ZONES[b.zone];
   if(b.target){const m=b.target;const d=Math.hypot(m.x-b.x,m.y-b.y);const rng=CLASSES[b.cls].rng;
-   if(d>rng*0.8){const a=Math.atan2(m.y-b.y,m.x-b.x);tryMove(b,Math.cos(a)*70*dt,Math.sin(a)*70*dt,10,b.zone);b.face=m.x>=b.x?1:-1;}
+   if(d>rng*0.8){const a=Math.atan2(m.y-b.y,m.x-b.x);tryMove(b,Math.cos(a)*70*dt,Math.sin(a)*70*dt,7,3,13,b.zone);b.face=m.x>=b.x?1:-1;}
    else{b.atkT-=dt;if(b.atkT<=0){b.atkT=0.9;m.hp-=dmgCalc(8+b.lv*2.2,m.def,1);m.flash=0.1;addDmg(m.x+rnd(-6,6),m.y-16,Math.round(6+b.lv*2),'#bfe3ff');if(m.hp<=0){killMon(m,false);if(Math.random()<0.3){b.bubble='hoki! dapat drop 😎';b.bubT=2.4;}b.target=null;}}}}
   else{b.t-=dt;if(b.t<=0){b.t=rnd(1.5,4);b.tx=rnd(2,zn.w-3)*TILE;b.ty=rnd(2,zn.h-3)*TILE;if(Math.random()<0.22){b.bubble=pick(BUBBLE_LINES);b.bubT=2.6;}}
-   const d=Math.hypot(b.tx-b.x,b.ty-b.y);if(d>6){const a=Math.atan2(b.ty-b.y,b.tx-b.x);tryMove(b,Math.cos(a)*62*dt,Math.sin(a)*62*dt,10,b.zone);b.face=b.tx>=b.x?1:-1;}}
+   const d=Math.hypot(b.tx-b.x,b.ty-b.y);if(d>6){const a=Math.atan2(b.ty-b.y,b.tx-b.x);tryMove(b,Math.cos(a)*62*dt,Math.sin(a)*62*dt,7,3,13,b.zone);b.face=b.tx>=b.x?1:-1;}}
   b.x=clamp(b.x,20,zn.w*TILE-20);b.y=clamp(b.y,20,zn.h*TILE-20);}}
 function updatePlay(dt){if(!G)return;G.time+=dt;G.playTime+=dt;G.dayT=(G.dayT+dt)%240;
  if(G.bannerT>0)G.bannerT-=dt;if(G.msgT>0)G.msgT-=dt;if(G.shake>0)G.shake=Math.max(0,G.shake-dt*14);
@@ -460,7 +494,7 @@ function updatePlay(dt){if(!G)return;G.time+=dt;G.playTime+=dt;G.dayT=(G.dayT+dt
  if(G.keys['arrowleft']||G.keys['a'])mx-=1;if(G.keys['arrowright']||G.keys['d'])mx+=1;
  if(G.keys['arrowup']||G.keys['w'])my-=1;if(G.keys['arrowdown']||G.keys['s'])my+=1;
  const ml=Math.hypot(mx,my);
- if(ml>0.15&&!G.dead&&G.stunT<=0){mx/=Math.max(1,ml);my/=Math.max(1,ml);const sp=CLASSES[S.cls].spd*(G.slowT>0?0.55:1);tryMove(G,mx*sp*dt,my*sp*dt,11,G.zone);if(Math.abs(mx)>0.1)G.face=mx>0?1:-1;G.walkPh=(G.walkPh||0)+dt*10;}
+ if(ml>0.15&&!G.dead&&G.stunT<=0){mx/=Math.max(1,ml);my/=Math.max(1,ml);const sp=CLASSES[S.cls].spd*(G.slowT>0?0.55:1);tryMove(G,mx*sp*dt,my*sp*dt,8,2,14,G.zone);if(Math.abs(mx)>0.1)G.face=mx>0?1:-1;G.walkPh=(G.walkPh||0)+dt*10;}
  const zn=ZONES[G.zone];G.x=clamp(G.x,18,zn.w*TILE-18);G.y=clamp(G.y,18,zn.h*TILE-18);
  // portal
  if(G.portalT<=0)for(const p of PORTALS){if(p.zone!==G.zone)continue;const px=p.x*TILE+16,py=p.y*TILE+16;if(Math.hypot(G.x-px,G.y-py)<24){G.x=p.tx*TILE+16;G.y=p.ty*TILE+16;G.portalT=1;enterZone(p.to);break;}}
@@ -472,17 +506,17 @@ function updatePlay(dt){if(!G)return;G.time+=dt;G.playTime+=dt;G.dayT=(G.dayT+dt
   if(!stunned&&!G.dead&&dP<aggro){ // kejar / jaga jarak
    const reach=isBoss?46:30;const a=Math.atan2(G.y-m.y,G.x-m.x);m.ang=a;
    if(b.ranged){ // penyerang jarak jauh: menembak dari jauh, mundur bila didekati
-    if(dP>170)tryMove(m,Math.cos(a)*sp*dt,Math.sin(a)*sp*dt,11,G.zone);
-    else if(dP<95)tryMove(m,-Math.cos(a)*sp*dt,-Math.sin(a)*sp*dt,11,G.zone);
+    if(dP>170)tryMove(m,Math.cos(a)*sp*dt,Math.sin(a)*sp*dt,9,2,13,G.zone);
+    else if(dP<95)tryMove(m,-Math.cos(a)*sp*dt,-Math.sin(a)*sp*dt,9,2,13,G.zone);
     m.atkT-=dt;if(m.atkT<=0&&dP<200){m.atkT=1.5;m.lungeT=0.15;G.projs.push({x:m.x,y:m.y-6,vx:Math.cos(a)*215,vy:Math.sin(a)*215,t:0,life:1.1,atk:m.atk,fx:b.fx,kind:b.fx==='slow'?'frost':'sting',from:'m',src:m});sfx('shoot');}
    }else{
-    if(dP>reach)tryMove(m,Math.cos(a)*sp*dt,Math.sin(a)*sp*dt,isBoss?22:11,G.zone);
+    if(dP>reach)tryMove(m,Math.cos(a)*sp*dt,Math.sin(a)*sp*dt,isBoss?17:9,isBoss?6:2,isBoss?22:13,G.zone);
     m.atkT-=dt;if(m.atkT<=0&&dP<(isBoss?54:36)){m.atkT=isBoss?1.1:0.95;m.lungeT=0.18;hurtPlayer(Math.max(1,dmgCalc(m.atk,pDef(),1)),m);}
    }
   }else if(!stunned){m.t-=dt;if(m.t<=0){m.t=rnd(1.2,3);m.tx=clamp(m.x+rnd(-90,90),24,zn.w*TILE-24);m.ty=clamp(m.y+rnd(-90,90),24,zn.h*TILE-24);}
-   const d=Math.hypot(m.tx-m.x,m.ty-m.y);if(d>5){const a=Math.atan2(m.ty-m.y,m.tx-m.x);m.ang=a;tryMove(m,Math.cos(a)*sp*0.45*dt,Math.sin(a)*sp*0.45*dt,isBoss?22:11,G.zone);}}
+   const d=Math.hypot(m.tx-m.x,m.ty-m.y);if(d>5){const a=Math.atan2(m.ty-m.y,m.tx-m.x);m.ang=a;tryMove(m,Math.cos(a)*sp*0.45*dt,Math.sin(a)*sp*0.45*dt,isBoss?17:9,isBoss?6:2,isBoss?22:13,G.zone);}}
   // pemisahan lembut: monster tidak menumpuk pemain
-  if(!isBoss){const d2=Math.hypot(G.x-m.x,G.y-m.y);if(d2>0&&d2<22){const a=Math.atan2(m.y-G.y,m.x-G.x);tryMove(m,Math.cos(a)*(22-d2)*0.6,Math.sin(a)*(22-d2)*0.6,11,G.zone);}}
+  if(!isBoss){const d2=Math.hypot(G.x-m.x,G.y-m.y);if(d2>0&&d2<22){const a=Math.atan2(m.y-G.y,m.x-G.x);tryMove(m,Math.cos(a)*(22-d2)*0.6,Math.sin(a)*(22-d2)*0.6,9,2,13,G.zone);}}
   // pola boss golem lava: slam AoE + panggil anak buah
   if(m.type==='boss'&&!G.dead&&!stunned){m.slamT-=dt;m.sumT-=dt;
    if(m.slamT<=0&&dP<200){m.slamT=4.5;G.telegraph={x:G.x,y:G.y,r:78,t:0.8};}
@@ -810,7 +844,7 @@ function drawLobby(t){const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0
  txt('🌐 '+(S.lang==='en'?'EN':'ID'),210,606,12,'#9fb6d8','center');buttons.push({x:160,y:592,w:100,h:28,act:'lang'});
  txt(L('sfx')+': '+(S.sfx?L('on'):L('off')),350,606,12,'#9fb6d8','center');buttons.push({x:300,y:592,w:100,h:28,act:'sfx'});
  if(newConfirmT>0){rr(30,548,360,30,9,'rgba(160,30,30,.9)');txt(S.lang==='en'?'⚠ Tap again = old progress DELETED!':'⚠ Ketuk sekali lagi = progres lama HAPUS!',210,563,12,'#fff','center',true);}
- txt('v2.0 • Nusa Creative Network',210,628,11,'#7d90b0','center');}
+ txt('v2.0.1 • Nusa Creative Network',210,628,11,'#7d90b0','center');}
 function drawClass(){ctx.fillStyle='#141a2e';ctx.fillRect(0,0,W,H);txt(L('choose'),210,54,25,'#ffd94d','center',true);
  const keys=Object.keys(CLASSES);keys.forEach((k,i)=>{const x=24+i*128,y=92;const sel=selClass===k;rr(x,y,116,232,12,sel?'#2c4a7a':'#232c48');if(sel){ctx.strokeStyle='#ffd94d';ctx.lineWidth=3;ctx.strokeRect(x,y,116,232);}
   drawChar(x+58,y+66,k,1,{walk:0,wepCol:CLASSES[k].wepCol[1]});txt(CLASSES[k].icon+' '+(S.lang==='en'?CLASSES[k].ne:CLASSES[k].n),x+58,y+112,14.5,'#fff','center',true);
@@ -1174,10 +1208,163 @@ function drawKostum(){ctx.fillStyle='#141a2e';ctx.fillRect(0,0,W,H);txt('👗 '+
 try{if(typeof window!=='undefined')window.__NQ={get S(){return S},set S(v){S=v},get G(){return G},get screen(){return screen},get curSlot(){return curSlot},
  defSave,normalizeSave,xpNeed,dmgCalc,monStat,botZoneForLevel,pMaxHp,pMaxMp,pAtk,pDef,exportCode,importCode,
  acceptQuest,claimQuest,questState,questProg,checkQuestProgress,buyWeapon,buyArmor,buyAccessory,buyPet,buyPotion,usePotion,
- newSession,makeBots,updatePlay,enterZone,spawnMonster,makeMonster,QUESTS,BOT_DEFS,CHAT_LINES,CLASSES,WEAPONS,ARMORS,ZONES,PORTALS,MONSTERS,POTIONS,PETS,ACCESSORIES,ACHS,
+ newSession,makeBots,updatePlay,playerAttack,enterZone,spawnMonster,makeMonster,QUESTS,BOT_DEFS,CHAT_LINES,CLASSES,WEAPONS,ARMORS,ZONES,PORTALS,MONSTERS,POTIONS,PETS,ACCESSORIES,ACHS,
  gainXP,startGame,skillUnlocked,useSkill,applyFx,hitMonster,hurtPlayer,isSolidPx,SOLID,DECO,questObjective,monsterZone,nextPortalTo,
  checkAch,loadSlot,setSlot,deleteSlot,slotInfo,LEVEL_CAP,L,STR,titleText,totalKills,questsClaimed,tierRarity,RARITY,doAct,
  BUILDS,COSTUMES,buildActive,buildCost,buyBuild,useBuild,statsFor,critChance,buyCostume,skillCost,skillMult,upgradeSkill};}catch(e){}
 </script>
+<script>
+/* PWA service worker — cache-first app shell so the game works fully
+ * offline after the first visit. Guarded to http(s) only and fully
+ * try/caught: on file:// (downloaded single file) or portals without
+ * sw.js this is a silent no-op and the game runs exactly as before. */
+(function () {
+  try {
+    if (!('serviceWorker' in navigator)) return;
+    if (!/^https?:$/.test(location.protocol)) return;
+    window.addEventListener('load', function () {
+      try {
+        navigator.serviceWorker.register('sw.js').catch(function () {});
+      } catch (e) { /* no SW — online-only, game unaffected */ }
+    });
+  } catch (e) { /* registration is an enhancement, never a requirement */ }
+})();
+
+/* PWA install button — fires beforeinstallprompt when the browser offers
+ * it; otherwise shows short manual instructions (Android Chrome menu /
+ * iPhone Safari Share). Hidden when already installed (standalone). */
+(function () {
+  var MODE = 'overlay';           /* 'dom' (button already in lobby) | 'overlay' (canvas games) */
+  var YFRAC = 0.887;           /* overlay: pill centre as a fraction of canvas height */
+  var ACCENT = '#3e7fe2', ONACCENT = '#ffffff';
+  var deferred = null, installed = false;
+
+  var TXT = {
+    id: {
+      label: '📲 INSTALL APLIKASI',
+      title: '📲 Pasang Petualang Nusa di HP',
+      android: 'Ketuk menu ⋮ di pojok kanan atas browser, lalu pilih "Instal aplikasi" atau "Tambahkan ke Layar utama".',
+      ios: 'Ketuk tombol Bagikan (Share) di Safari, lalu pilih "Tambah ke Layar Utama".',
+      generic: 'Buka menu browser kamu, lalu pilih "Instal aplikasi" / "Tambahkan ke Layar utama".',
+      close: 'Tutup'
+    },
+    en: {
+      label: '📲 INSTALL APP',
+      title: '📲 Install Petualang Nusa on your phone',
+      android: 'Tap the ⋮ menu at the top-right of the browser, then choose "Install app" or "Add to Home screen".',
+      ios: 'Tap the Share button in Safari, then choose "Add to Home Screen".',
+      generic: 'Open your browser menu, then choose "Install app" / "Add to Home screen".',
+      close: 'Close'
+    }
+  };
+
+  function lang() {
+    try { if (typeof SAVE !== 'undefined' && SAVE && SAVE.lang) return String(SAVE.lang).toLowerCase().indexOf('en') === 0 ? 'en' : 'id'; } catch (e) {}
+    try { if (typeof S !== 'undefined' && S && S.lang) return String(S.lang).toLowerCase().indexOf('en') === 0 ? 'en' : 'id'; } catch (e) {}
+    return 'id';
+  }
+  function isStandalone() {
+    try { return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; } catch (e) { return false; }
+  }
+  function isIOS() { return /iphone|ipad|ipod/i.test(navigator.userAgent || ''); }
+  function inLobby() {
+    if (MODE === 'dom') return true; /* the button lives inside the lobby screen itself */
+    try { if (typeof screen !== 'undefined' && typeof screen === 'string') return screen === 'lobby' || screen === 'title'; } catch (e) {}
+    return true;
+  }
+
+  var btn = null, panel = null, panelText = null, panelTitle = null, panelClose = null;
+
+  function buildPanel() {
+    panel = document.createElement('div');
+    panel.style.cssText = 'position:fixed;inset:0;z-index:9998;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.62);padding:20px;box-sizing:border-box;';
+    var card = document.createElement('div');
+    card.style.cssText = 'max-width:340px;width:100%;background:#141a26;color:#eef2f8;border:2px solid ' + ACCENT + ';border-radius:14px;padding:18px 16px 14px;font-family:\'Segoe UI\',system-ui,sans-serif;box-shadow:0 14px 44px rgba(0,0,0,.5);text-align:center;';
+    panelTitle = document.createElement('div');
+    panelTitle.style.cssText = 'font-size:16px;font-weight:700;margin-bottom:8px;';
+    panelText = document.createElement('div');
+    panelText.style.cssText = 'font-size:13.5px;line-height:1.55;color:#c8d4e6;';
+    panelClose = document.createElement('button');
+    panelClose.type = 'button';
+    panelClose.style.cssText = 'margin-top:14px;background:' + ACCENT + ';color:' + ONACCENT + ';border:0;border-radius:9px;padding:9px 22px;font-size:14px;font-weight:700;cursor:pointer;';
+    panelClose.addEventListener('click', function () { panel.style.display = 'none'; });
+    panel.addEventListener('click', function (ev) { if (ev.target === panel) panel.style.display = 'none'; });
+    card.appendChild(panelTitle); card.appendChild(panelText); card.appendChild(panelClose);
+    panel.appendChild(card);
+    document.body.appendChild(panel);
+  }
+
+  function showHelp() {
+    if (!panel) buildPanel();
+    var t = TXT[lang()];
+    panelTitle.textContent = t.title;
+    panelText.textContent = isIOS() ? t.ios : (/android/i.test(navigator.userAgent || '') ? t.android : t.generic);
+    panelClose.textContent = t.close;
+    panel.style.display = 'flex';
+  }
+
+  function onInstallClick() {
+    if (deferred) {
+      var p = deferred; deferred = null;
+      try {
+        p.prompt();
+        if (p.userChoice) p.userChoice.then(function (c) { if (c && c.outcome === 'accepted') { installed = true; refresh(); } }).catch(function () {});
+      } catch (e) { showHelp(); }
+    } else {
+      showHelp();
+    }
+  }
+
+  function ensureButton() {
+    if (MODE === 'dom') {
+      btn = document.getElementById('btnInstall');
+      if (btn && !btn.__pwaBound) { btn.__pwaBound = true; btn.addEventListener('click', onInstallClick); }
+      return btn;
+    }
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.id = 'pwaInstallBtn';
+      btn.type = 'button';
+      btn.style.cssText = 'position:fixed;z-index:9997;transform:translate(-50%,-50%);background:' + ACCENT + ';color:' + ONACCENT + ';border:0;border-radius:999px;padding:8px 18px;font-family:\'Segoe UI\',system-ui,sans-serif;font-size:13.5px;font-weight:700;letter-spacing:.4px;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer;display:none;white-space:nowrap;';
+      btn.addEventListener('click', onInstallClick);
+      document.body.appendChild(btn);
+    }
+    return btn;
+  }
+
+  function refresh() {
+    var b = ensureButton();
+    if (!b) return;
+    var t = TXT[lang()];
+    var span = (MODE === 'dom') ? document.getElementById('btnInstallTxt') : null;
+    var labelEl = span || b;
+    var want = span ? t.label.replace(/^📲\s*/, '') : t.label;
+    if (labelEl.textContent !== want) labelEl.textContent = want;
+    var show = !installed && !isStandalone() && inLobby();
+    if (MODE === 'overlay') {
+      var cv = document.getElementById('cv');
+      if (show && cv) {
+        var r = cv.getBoundingClientRect();
+        if (r.width > 0) {
+          b.style.left = (r.left + r.width / 2) + 'px';
+          b.style.top = (r.top + r.height * YFRAC) + 'px';
+        } else { show = false; }
+      }
+    }
+    b.style.display = show ? '' : 'none';
+  }
+
+  window.addEventListener('beforeinstallprompt', function (e) {
+    try { e.preventDefault(); } catch (err) {}
+    deferred = e; refresh();
+  });
+  window.addEventListener('appinstalled', function () { installed = true; deferred = null; refresh(); });
+  window.addEventListener('resize', refresh);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { refresh(); });
+  refresh();
+  setInterval(refresh, 600);
+})();
+</script>
+
 </body>
 </html>
