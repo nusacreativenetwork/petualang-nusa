@@ -33,7 +33,7 @@ canvas{background:#1a1c2c;display:block;touch-action:none;image-rendering:-moz-c
 <script>
 'use strict';
 /* ============================================================
-   PETUALANG NUSA v2.2.0 — RPG pixel offline rasa MMORPG
+   PETUALANG NUSA v2.2.1 — RPG pixel offline rasa MMORPG
    (pemain bot, chat kota, 5 zona, 2 boss, pet, pencapaian)
    Satu file, tanpa aset luar, canvas, WebAudio. Nusa Creative Network.
    Bagian: 1 Util&Data | 2 Save | 3 Audio | 4 State&Logika
@@ -43,16 +43,20 @@ canvas{background:#1a1c2c;display:block;touch-action:none;image-rendering:-moz-c
 /* ---------------- 1. UTIL & DATA ---------------- */
 const W=480,H=270,TILE=32;
 const cv=document.getElementById('cv'); let ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false; // let: iconSheet() menukar konteks sementara untuk melukis sheet ikon
-let RS=1; // v2.2.0: transform selalu 1 — ketajaman dari skala CSS integer pada backing tetap 480x270
-/* v2.1.1 ARSITEKTUR RENDER RESMI: ruang logis TETAP 420x640; faktor skala backing INTEGER (K) —
+let RS=1; // v2.2.1: faktor skala BACKING integer (K) — frame() menggambar dengan setTransform(RS,...)
+/* v2.1.1 ARSITEKTUR RENDER RESMI: ruang logis TETAP; faktor skala backing INTEGER (K) —
    setiap piksel logis = tepat K x K piksel perangkat (tanpa koordinat pecahan di transform), tampilan CSS
    fit seragam (min rasio) + letterbox; tidak pernah ada peregangan non-seragam. */
-/* v2.2.0 ARSITEKTUR SKALA RESMI (shell Niccolò): backing kanvas TETAP 480x270 (BASE_WIDTH/BASE_HEIGHT);
-   skala tampil CSS INTEGER = floor(min(window.innerWidth/480, window.innerHeight/270)); bila <1 pakai skala
-   pecahan pas-layar. Semua gambar tetap di ruang logis 480x270; input sentuh dikonversi client -> rect -> logis. */
+/* v2.2.0 ARSITEKTUR SKALA (shell Niccolò): ruang logis LANDSCAPE 480x270 (BASE_WIDTH/BASE_HEIGHT);
+   struktur shell, layout & input sentuh client -> rect -> logis dipertahankan. */
+/* v2.2.1 FIX "LANDSCAPE BUREM" (perintah Niccolò, mengesampingkan rumus skala CSS v2.2.0): metode
+   backing-store integer v2.1.1 diterapkan ke ruang 480x270 — backing kanvas = 480K x 270K dengan
+   K = clamp(round(fitCSS x devicePixelRatio), 1, 5); ukuran CSS = backing/dpr sehingga 1 piksel logis
+   = tepat K piksel fisik (TANPA upscale pecahan oleh browser = piksel rata & tajam, layar lebih penuh).
+   Penjaga anti-potong: bila pembulatan K membuat kanvas CSS melebihi jendela, K diturunkan (HUD utuh). */
 const BASE_WIDTH=480,BASE_HEIGHT=270;
-function computeDisplayScale(cssW,cssH){const s=Math.min(cssW/BASE_WIDTH,cssH/BASE_HEIGHT);const si=Math.floor(s);const sc=si>=1?si:s;return{scale:sc,integer:si>=1,dispW:Math.round(BASE_WIDTH*sc),dispH:Math.round(BASE_HEIGHT*sc)};}
-function resizeCanvas(){const r=computeDisplayScale(window.innerWidth||BASE_WIDTH,window.innerHeight||BASE_HEIGHT);cv.style.width=r.dispW+'px';cv.style.height=r.dispH+'px';ctx.imageSmoothingEnabled=false;measureSafeArea();}
+function computeBackingScale(cssW,cssH,dpr){dpr=(dpr>0)?dpr:1;const fit=Math.min(cssW/BASE_WIDTH,cssH/BASE_HEIGHT);let K=Math.round(fit*dpr);if(K<1)K=1;if(K>5)K=5;while(K>1&&(BASE_WIDTH*K/dpr>cssW+1||BASE_HEIGHT*K/dpr>cssH+1))K--;return{K:K,backingW:BASE_WIDTH*K,backingH:BASE_HEIGHT*K,dispW:Math.round(BASE_WIDTH*K/dpr),dispH:Math.round(BASE_HEIGHT*K/dpr)};}
+function resizeCanvas(){const r=computeBackingScale(window.innerWidth||BASE_WIDTH,window.innerHeight||BASE_HEIGHT,window.devicePixelRatio||1);RS=r.K;if(cv.width!==r.backingW)cv.width=r.backingW;if(cv.height!==r.backingH)cv.height=r.backingH;cv.style.width=r.dispW+'px';cv.style.height=r.dispH+'px';ctx.imageSmoothingEnabled=false;measureSafeArea();}
 let __lockTried=false;
 function lockLandscape(){if(__lockTried)return;__lockTried=true;try{const el=document.documentElement;if(el&&el.requestFullscreen){const p=el.requestFullscreen();if(p&&p.catch)p.catch(()=>{});}const so=window.screen&&window.screen.orientation;if(so&&so.lock){const q=so.lock('landscape');if(q&&q.catch)q.catch(()=>{});}}catch(e){}}
 /* ===== v2.1.1: SAFE AREA (CSS env -> JS -> koordinat logis), PENGATURAN TOMBOL, HITBOX, UI STACK, PATHFINDING, DASH ===== */
@@ -1387,7 +1391,7 @@ function drawLobby(t){const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0
  txt('🎮 '+(S.lang==='en'?'Controls':'Kontrol'),346,15,8.5,'#9fb6d8','center');buttons.push({x:302,y:6,w:88,h:18,act:'controls',st:uiCur});
  txt(L('sfx')+': '+(S.sfx?L('on'):L('off')),430,15,8.5,'#9fb6d8','center');buttons.push({x:396,y:6,w:68,h:18,act:'sfx',st:uiCur});
  if(newConfirmT>0){rr(W/2-170,116,340,24,9,'rgba(160,30,30,.9)');txt(S.lang==='en'?'⚠ Tap again = old progress DELETED!':'⚠ Ketuk sekali lagi = progres lama HAPUS!',W/2,128,9,'#fff','center',true);}
- txt('v2.2.0 • Nusa Creative Network',W/2,264,8,'#7d90b0','center');}
+ txt('v2.2.1 • Nusa Creative Network',W/2,264,8,'#7d90b0','center');}
 function drawClass(){menuBg();txt(L('choose'),W/2,24,16,'#ffd94d','center',true);
  const keys=Object.keys(CLASSES);keys.forEach((k,i)=>{const x=18+i*152,y=36;const sel=selClass===k;rr(x,y,140,130,10,sel?'#2c4a7a':'#232c48');if(sel){ctx.strokeStyle='#ffd94d';ctx.lineWidth=2;ctx.strokeRect(x,y,140,130);}
   drawChar(x+70,y+44,k,1,{walk:0,wepCol:CLASSES[k].wepCol[1]});txt(CLASSES[k].icon+' '+(S.lang==='en'?CLASSES[k].ne:CLASSES[k].n),x+70,y+74,11,'#fff','center',true);
@@ -1402,7 +1406,7 @@ function drawHowto(){menuBg(perfT);txt('📖 '+(S.lang==='en'?'HOW TO PLAY':'CAR
  const lines=HOWTO[S.lang]||HOWTO.id;
  lines.forEach((ln,i)=>{const col=i<6?0:1,row=i%6;txt(ln,20+col*236,52+row*19,8.5,'#e8ecf4');});
  txt('Icons: Clockwork Raven Studios (Raven Fantasy Icons)',W/2,196,8,'#7d8aa5','center');
- txt('Nusa Creative Network • v2.2.0',W/2,210,8,'#7d8aa5','center');
+ txt('Nusa Creative Network • v2.2.1',W/2,210,8,'#7d8aa5','center');
  btn(W/2-60,224,120,30,'◀ '+(S.lang==='en'?'Back':'Kembali'),'back','#54627f',11);}
 function drawProfile(){menuBg();
  // FOTO profil kiri (karakter + bingkai terpilih), statistik kanan, kisi bingkai 7-in-1-baris, tombol bawah
@@ -2190,7 +2194,7 @@ try{if(typeof window!=='undefined')window.__NQ={get S(){return S},set S(v){S=v},
  gainXP,startGame,skillUnlocked,useSkill,applyFx,hitMonster,hurtPlayer,isSolidPx,SOLID,SOLID_RECTS,HOUSES,hitBox,boxFree,nearFree,freePos,drawWorld,drawMap,DECO,questObjective,monsterZone,nextPortalTo,
  checkAch,loadSlot,setSlot,deleteSlot,slotInfo,LEVEL_CAP,L,STR,titleText,totalKills,questsClaimed,tierRarity,RARITY,doAct,
  BUILDS,COSTUMES,buildActive,buildCost,buyBuild,useBuild,statsFor,critChance,buyCostume,skillCost,skillMult,upgradeSkill,
- /* v2.1.1 */ FRAMES,ACH_BONUS,ACH_STAT,frameDef,frameUnlocked,buyFrame,achBonus,slotMeta:slotInfo,saveToSlot,tryDash,findPath,computeDisplayScale,resizeCanvas,ctlLayout,isPortrait:()=>window.innerWidth<window.innerHeight,VW:()=>W,VH:()=>H,hitMinLogical,pickButton,uiStack,uiTop,ctlGet:()=>CTL,ctlAdjust,ITEM_DB,dbGet,questZone,monZones,setSafeArea,saGet:()=>SA,drawBestiary,drawControls,drawBag,drawProfile,drawQuests,drawWorldMap,drawShop,drawAch,drawDialogue,drawActionSlot,drawNineSlice,drawHUD,drawLobby,drawSlots,drawClass,drawHowto,drawPetScreen,drawBuild,drawSkill,drawKostum,drawStory,drawCongrats,bestTabSet:v=>{bestTab=v;},STORY,CHAPTERS,chapterState,currentChapter,startStory,drawEnding,drawCodex,onKill,eventSystem,uiChoice,giveItem,setStoryFlag,portalBlocked,elderFirstSeq,merchantSeq,syncStoryFlags,NPCS,claimQuest,openDialogue};}catch(e){}
+ /* v2.1.1 */ FRAMES,ACH_BONUS,ACH_STAT,frameDef,frameUnlocked,buyFrame,achBonus,slotMeta:slotInfo,saveToSlot,tryDash,findPath,computeBackingScale,resizeCanvas,toGame,ctlLayout,isPortrait:()=>window.innerWidth<window.innerHeight,VW:()=>W,VH:()=>H,scaleK:()=>RS,hitMinLogical,pickButton,uiStack,uiTop,ctlGet:()=>CTL,ctlAdjust,ITEM_DB,dbGet,questZone,monZones,setSafeArea,saGet:()=>SA,drawBestiary,drawControls,drawBag,drawProfile,drawQuests,drawWorldMap,drawShop,drawAch,drawDialogue,drawActionSlot,drawNineSlice,drawHUD,drawLobby,drawSlots,drawClass,drawHowto,drawPetScreen,drawBuild,drawSkill,drawKostum,drawStory,drawCongrats,bestTabSet:v=>{bestTab=v;},STORY,CHAPTERS,chapterState,currentChapter,startStory,drawEnding,drawCodex,onKill,eventSystem,uiChoice,giveItem,setStoryFlag,portalBlocked,elderFirstSeq,merchantSeq,syncStoryFlags,NPCS,claimQuest,openDialogue};}catch(e){}
 </script>
 <script>
 /* PWA service worker — cache-first app shell so the game works fully
