@@ -20,7 +20,7 @@
 <script>
 'use strict';
 /* ============================================================
-   PETUALANG NUSA v2.4.1 — RPG pixel offline rasa MMORPG
+   PETUALANG NUSA v2.4.2 — RPG pixel offline rasa MMORPG
    (pemain bot, chat kota, 5 zona, 2 boss, pet, pencapaian)
    Satu file, tanpa aset luar, canvas, WebAudio. Nusa Creative Network.
    Bagian: 1 Util&Data | 2 Save | 3 Audio | 4 State&Logika
@@ -76,14 +76,23 @@ function pickButton(list,x,y){let best=null,bd=1e12;const top=uiTop();for(const 
  const hw=b.hw||b.w,hh=b.hh||b.h,hx=b.hx!==undefined?b.hx:b.x+b.w/2-hw/2,hy=b.hy!==undefined?b.hy:b.y+b.h/2-hh/2;
  if(x>=hx&&x<=hx+hw&&y>=hy&&y<=hy+hh){const cx=b.x+b.w/2,cy=b.y+b.h/2;const d=(x-cx)*(x-cx)+(y-cy)*(y-cy);if(d<bd){bd=d;best=b;}}}return best;}
 function ctlLayout(){const sc=CTL.scale,dy=CTL.dy,mir=CTL.mirror;
- return{dpCx:mir?W-66-SA.r:66+SA.l,dpCy:H-92-SA.b+dy,arm:Math.round(46*sc),
+ return{joyCx:mir?W-66-SA.r:66+SA.l,joyCy:H-92-SA.b+dy,joyR:Math.max(55,Math.round(56*sc)),
   atkCx:mir?58+SA.l:W-58-SA.r,atkCy:H-66-SA.b+dy,atkS:Math.round(80*sc),
   dashCx:mir?140+SA.l:W-140-SA.r,dashCy:H-52-SA.b+dy,dashS:Math.round(56*sc),
   intCx:mir?140+SA.l:W-140-SA.r,intCy:H-124-SA.b+dy,intS:Math.round(56*sc),
   potCx:mir?58+SA.l:W-58-SA.r,potCy:H-148-SA.b+dy,potS:Math.round(52*sc),
   skX:mir?8+SA.l:W-52-SA.r,skY:H-348+SA.t};} // v2.3.1: kolom skill dijangkar ke klaster bawah (H-348 == 292 saat H=640)
-function dpadHit(L,p){const a=L.arm,hm=hitMinLogical();const arms={up:[L.dpCx,L.dpCy-a],down:[L.dpCx,L.dpCy+a],left:[L.dpCx-a,L.dpCy],right:[L.dpCx+a,L.dpCy]};
- for(const d in arms){const[cx,cy]=arms[d];const s=Math.max(a,hm);if(p.x>=cx-s/2&&p.x<=cx+s/2&&p.y>=cy-s/2&&p.y<=cy+s/2)return d;}return null;}
+/* v2.4.2 JOYSTICK VIRTUAL BULAT (pengganti total D-pad atas/bawah/kiri/kanan):
+   vektor stik (offset piksel dari pusat basis, radius basis R) -> vektor gerak satuan 8-arah.
+   Zona mati 25% radius: di dalamnya vektor NOL (pemain diam). Di luarnya arah = sektor 8-arah dominan dari sudut vektor. */
+function stickVector(dx,dy,R){const d=Math.hypot(dx,dy);if(!d||d<R*0.25)return{x:0,y:0};
+ const a=Math.round(Math.atan2(dy,dx)/(Math.PI/4))*Math.PI/4;return{x:Math.cos(a),y:Math.sin(a)};}
+/* Terapkan titik sentuh p ke state stik: kenop mengikuti jempol (terjepit di dalam basis), vektor gerak dari stickVector. */
+function stickSet(p){const L=ctlLayout();const dx=p.x-L.joyCx,dy=p.y-L.joyCy,d=Math.hypot(dx,dy),kmax=L.joyR*0.66;
+ const cl=d>kmax?kmax/d:1;G.joy.kx=dx*cl;G.joy.ky=dy*cl;const v=stickVector(dx,dy,L.joyR);G.joy.dx=v.x;G.joy.dy=v.y;}
+/* Sentuhan di dalam/dekat basis stik boleh mengambil stik (radius ambil >= radius basis & >= ambang sentuh 48dp). */
+function stickGrab(p){const L=ctlLayout();const gr=Math.max(L.joyR+14,hitMinLogical());
+ return Math.hypot(p.x-L.joyCx,p.y-L.joyCy)<=gr;}
 /* Pathfinding BFS di grid tile (menghormati tabrakan kaki pemain); null bila target tak terjangkau */
 function findPath(z,sx,sy,tx,ty){const zn=ZONES[z];const key=(x,y)=>x+','+y;
  const free=(x,y)=>x>=0&&y>=0&&x<zn.w&&y<zn.h&&boxFree(z,x*TILE+16,y*TILE+16,8,6,15);
@@ -94,8 +103,7 @@ function findPath(z,sx,sy,tx,ty){const zn=ZONES[z];const key=(x,y)=>x+','+y;
  const path=[];let cur=[tx,ty];while(cur){path.unshift({x:cur[0]*TILE+16,y:cur[1]*TILE+16});if(cur[0]===sx&&cur[1]===sy)break;cur=prev.get(key(cur[0],cur[1]));}
  return path;}
 function tryDash(){if(!G||G.dashCd>0||G.dead||G.overlay||G.dlg)return false;let dx=0,dy=0;
- if(G.dpad.on&&G.dpad.dir){dx=G.dpad.dir==='left'?-1:G.dpad.dir==='right'?1:0;dy=G.dpad.dir==='up'?-1:G.dpad.dir==='down'?1:0;}
- else if(G.joy.on&&(Math.abs(G.joy.dx)>0.2||Math.abs(G.joy.dy)>0.2)){dx=G.joy.dx;dy=G.joy.dy;}
+ if(G.joy.on&&(G.joy.dx||G.joy.dy)){dx=G.joy.dx;dy=G.joy.dy;}
  else{dx=(G.keys['arrowright']||G.keys['d']?1:0)-(G.keys['arrowleft']||G.keys['a']?1:0);dy=(G.keys['arrowdown']||G.keys['s']?1:0)-(G.keys['arrowup']||G.keys['w']?1:0);}
  if(!dx&&!dy){dx=G.face||1;dy=0;}
  const m=Math.hypot(dx,dy)||1;G.dashDx=dx/m;G.dashDy=dy/m;G.dashT=0.16;G.dashCd=1.6;G.tapPath=null;addParts(G.x,G.y,'#cfe3ff',8,40);return true;}
@@ -464,9 +472,9 @@ function newSession(){if(typeof eventSystem!=='undefined')eventSystem.stop(); //
 G={zone:S.zone,x:S.x,y:S.y,hp:S.hp>0?S.hp:pMaxHp(),mp:S.mp>0?S.mp:pMaxMp(),
  camX:0,camY:0,face:1,atkCd:0,skillCd:[0,0,0,0,0],mons:[],projs:[],parts:[],dmgs:[],bots:[],
  chat:[],chatT:2,bossRef:null,bossSpawnT:0,spawnT:0,time:0,playTime:S.playTime||0,dayT:0,
- banner:'',bannerT:0,shake:0,joy:{on:false,id:-1,dx:0,dy:0},keys:{},dead:false,winShown:!!S.bossKilled,win2Shown:!!S.finalKilled,
+ banner:'',bannerT:0,shake:0,joy:{on:false,id:-1,dx:0,dy:0,kx:0,ky:0},keys:{},dead:false,winShown:!!S.bossKilled,win2Shown:!!S.finalKilled,
  dlg:null,shopKind:null,msg:'',msgT:0,portalT:0,pfx:{},pfxTick:0,stunT:0,slowT:0,hurtT:0,scroll:0,pet:null,slashT:0,slashAng:0,walkPh:0,
- dashT:0,dashCd:0,dashDx:1,dashDy:0,dpad:{on:false,id:-1,dir:null},tapPath:null,tapNpc:null,overlay:null};
+ dashT:0,dashCd:0,dashDx:1,dashDy:0,tapPath:null,tapNpc:null,overlay:null};
  G.pet=S.pet?makePetEnt(S.pet):null;
  {const fp=nearFree(G.zone,G.x,G.y,8,6,15);G.x=fp.x;G.y=fp.y;} /* v2.0.2: posisi tersimpan dari versi lama bisa menempel di dalam batang dekor — geser ke titik bebas terdekat saat sesi mulai */
  G.camX=Math.round(clamp(G.x-W/2,0,Math.max(0,ZONES[G.zone].w*TILE-W)));G.camY=Math.round(clamp(G.y-H/2+30,0,Math.max(0,ZONES[G.zone].h*TILE-H)));} // v2.1.1: kamera snap ke piksel logis bulat — sprite/tile tidak pernah bergeser pecahan
@@ -604,7 +612,6 @@ function updatePlay(dt){if(!G)return;
  if(G.dashCd>0)G.dashCd-=dt;
  if(G.dashT>0){G.dashT-=dt;tryMove(G,G.dashDx*340*dt,G.dashDy*340*dt,8,6,15,G.zone);} // v2.1.1: DASH — luncuran mobilitas 0,16 dtk, cooldown 1,6 dtk, tanpa biaya
  let mx=0,my=0;if(G.joy.on){mx=G.joy.dx;my=G.joy.dy;}
- if(G.dpad.on&&G.dpad.dir){if(G.dpad.dir==='left')mx-=1;if(G.dpad.dir==='right')mx+=1;if(G.dpad.dir==='up')my-=1;if(G.dpad.dir==='down')my+=1;}
  if(G.keys['arrowleft']||G.keys['a'])mx-=1;if(G.keys['arrowright']||G.keys['d'])mx+=1;
  if(G.keys['arrowup']||G.keys['w'])my-=1;if(G.keys['arrowdown']||G.keys['s'])my+=1;
  if(Math.hypot(mx,my)>0.15){G.tapPath=null;G.tapNpc=null;} // input manual MEMBATALKAN tap-to-move
@@ -2771,17 +2778,15 @@ function drawHUD(t){ // v2.1.1: panel status bersih — avatar berbingkai + nama
  // feed chat
  btn(8,112,26,20,S.chat?'💬':'🚫','chat','#44506e',11);
  if(S.chat&&G.chat.length){const lines=G.chat.slice(-3);lines.forEach((c,i)=>{const y=148+i*17;rr(8,y-8,Math.min(200,10+(c.who.length+c.text.length)*5.2),15,6,'rgba(10,14,26,.55)');txt(c.who+': ',14,y,9.5,'#8ad0ff','left',true);txt(c.text,14+(c.who.length+2)*5.2,y,9.5,'#e8ecf4');});}
- // joystick warisan (hanya saat aktif — D-pad adalah kontrol utama sekarang)
- if(G.joy.on){ctx.fillStyle='rgba(255,255,255,.14)';ctx.beginPath();ctx.arc(G.joy.bx,G.joy.by,42,0,7);ctx.fill();ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.arc(G.joy.bx+G.joy.dx*26,G.joy.by+G.joy.dy*26,20,0,7);ctx.fill();}
- /* v2.1.1 KONTROL SENTUH: D-pad transparan + tombol aksi BESAR (Attack/Interact/Dash) + kolom skill.
+ /* v2.4.2 KONTROL SENTUH: JOYSTICK VIRTUAL BULAT (basis tetap kiri bawah + kenop mengikuti jempol)
+    + tombol aksi BESAR (Attack/Interact/Dash) + kolom skill.
     Ukuran/opasitas/posisi dari pengaturan CTL; hitbox tetap >= 48dp lewat pushBtn. */
  const L=ctlLayout();ctx.save();ctx.globalAlpha=CTL.alpha;
- const armR={up:[L.dpCx,L.dpCy-L.arm],down:[L.dpCx,L.dpCy+L.arm],left:[L.dpCx-L.arm,L.dpCy],right:[L.dpCx+L.arm,L.dpCy]};
- for(const d in armR){const[cx,cy]=armR[d];const on=G.dpad.on&&G.dpad.dir===d;
-  /* v2.4.1: tombol arah BULAT (lingkaran penuh, diameter = arm — posisi/ukuran/hitbox sama) */
-  ctx.fillStyle=on?'rgba(255,217,77,.5)':'rgba(16,22,40,.5)';ctx.beginPath();ctx.arc(cx,cy,L.arm/2,0,7);ctx.fill();ctx.strokeStyle=on?'#ffd94d':'rgba(255,255,255,.4)';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(cx,cy,L.arm/2-0.75,0,7);ctx.stroke();
-  txt({up:'▲',down:'▼',left:'◀',right:'▶'}[d],cx,cy,15,'#fff','center',true);}
- ctx.fillStyle='rgba(16,22,40,.5)';ctx.beginPath();ctx.arc(L.dpCx,L.dpCy,7,0,7);ctx.fill();
+ const kon=G.joy.on&&(G.joy.dx||G.joy.dy),kr=Math.round(L.joyR*0.45);
+ ctx.fillStyle='rgba(16,22,40,.5)';ctx.beginPath();ctx.arc(L.joyCx,L.joyCy,L.joyR,0,7);ctx.fill();
+ ctx.strokeStyle='rgba(255,255,255,.4)';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(L.joyCx,L.joyCy,L.joyR-0.75,0,7);ctx.stroke();
+ ctx.fillStyle=kon?'rgba(255,217,77,.55)':'rgba(255,255,255,.30)';ctx.beginPath();ctx.arc(L.joyCx+G.joy.kx,L.joyCy+G.joy.ky,kr,0,7);ctx.fill();
+ ctx.strokeStyle=kon?'#ffd94d':'rgba(255,255,255,.55)';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(L.joyCx+G.joy.kx,L.joyCy+G.joy.ky,kr-0.75,0,7);ctx.stroke();
  // penanda tujuan tap-to-move
  if(G.tapPath&&G.tapPath.length){const wp=G.tapPath[G.tapPath.length-1];const txp=wp.x-G.camX,typ=wp.y-G.camY;const pr=6+2*Math.sin(t*6);ctx.strokeStyle='#ffd94d';ctx.lineWidth=2;ctx.beginPath();ctx.arc(txp,typ,pr,0,7);ctx.stroke();txt('✦',txp,typ-14,11,'#ffd94d','center',true);}
  /* KLASTER AKSI kanan bawah (satu gugus koheren, jangkar tepi aman): pola drawActionSlot resmi —
@@ -2848,7 +2853,7 @@ function drawLobby(t){const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0
  txt('🎮 '+(S.lang==='en'?'Controls':'Kontrol'),256,606,11,'#9fb6d8','center');buttons.push({x:196,y:592,w:120,h:28,act:'controls',st:uiCur});
  txt(L('sfx')+': '+(S.sfx?L('on'):L('off')),362,606,11,'#9fb6d8','center');buttons.push({x:322,y:592,w:84,h:28,act:'sfx',st:uiCur});
  if(newConfirmT>0){rr(30,548,360,30,9,'rgba(160,30,30,.9)');txt(S.lang==='en'?'⚠ Tap again = old progress DELETED!':'⚠ Ketuk sekali lagi = progres lama HAPUS!',210,563,12,'#fff','center',true);}
- txt('v2.4.1 • Nusa Creative Network',210,628,11,'#7d90b0','center');}
+ txt('v2.4.2 • Nusa Creative Network',210,628,11,'#7d90b0','center');}
 function drawClass(){menuBg();txt(L('choose'),210,54,25,'#ffd94d','center',true);
  const keys=Object.keys(CLASSES);keys.forEach((k,i)=>{const x=24+i*128,y=92;const sel=selClass===k;rr(x,y,116,232,12,sel?'#2c4a7a':'#232c48');if(sel){ctx.strokeStyle='#ffd94d';ctx.lineWidth=3;ctx.strokeRect(x,y,116,232);}
   drawChar(x+58,y+66,k,1,{walk:0,wepCol:CLASSES[k].wepCol[1]});txt(CLASSES[k].icon+' '+(S.lang==='en'?CLASSES[k].ne:CLASSES[k].n),x+58,y+112,14.5,'#fff','center',true);
@@ -2995,8 +3000,8 @@ function drawControls(){const inGame=screen==='play';
  if(inGame){ctx.fillStyle='rgba(8,10,20,.66)';ctx.fillRect(0,0,W,H);}else menuBg();
  panel(24,72,372,496,14);txt('🎮 '+(S.lang==='en'?'TOUCH CONTROLS':'KONTROL SENTUH'),210,98,17,'#ffd94d','center',true);
  const en=S.lang==='en';let y=126;
- const lines=en?['✥ D-pad (bottom left): move — hold & slide','⚔️ ATTACK: hit nearby monsters','💨 DASH: quick burst, 1.6s cooldown','💬 TALK: appears near townsfolk','✨ Skill column: skills I–V (MP + cooldown)','👆 Tap ground/NPC: walk there automatically','🎵 Music & SFX can be set in Pause / Lobby']
-  :['✥ D-pad (kiri bawah): bergerak — tahan & geser','⚔️ SERANG: pukul monster di dekatmu','💨 DASH: luncuran cepat, cooldown 1,6 detik','💬 BICARA: muncul di dekat warga','✨ Kolom skill: skill I–V (pakai MP + cooldown)','👆 Ketuk lantai/NPC: jalan otomatis ke sana','🎵 Musik & SFX diatur di menu Jeda / Lobi'];
+ const lines=en?['🕹️ Joystick (bottom left): drag to move','⚔️ ATTACK: hit nearby monsters','💨 DASH: quick burst, 1.6s cooldown','💬 TALK: appears near townsfolk','✨ Skill column: skills I–V (MP + cooldown)','👆 Tap ground/NPC: walk there automatically','🎵 Music & SFX can be set in Pause / Lobby']
+  :['🕹️ Joystick (kiri bawah): seret untuk bergerak','⚔️ SERANG: pukul monster di dekatmu','💨 DASH: luncuran cepat, cooldown 1,6 detik','💬 BICARA: muncul di dekat warga','✨ Kolom skill: skill I–V (pakai MP + cooldown)','👆 Ketuk lantai/NPC: jalan otomatis ke sana','🎵 Musik & SFX diatur di menu Jeda / Lobi'];
  for(const s of lines){txt(s,40,y,11.5,'#e8ecf4');y+=19;}
  y+=6;txt(en?'— Button settings (saved on device) —':'— Pengaturan tombol (tersimpan di perangkat) —',210,y,11,'#ffe9a8','center',true);y+=24;
  txt((en?'Size: ':'Ukuran: ')+Math.round(CTL.scale*100)+'%',40,y,12.5,'#fff','left',true);btn(268,y-14,52,28,'−','ctl_size','#44506e',13);btn(328,y-14,52,28,'+','ctl_size','#2e8a5a',13);y+=38;
@@ -3006,10 +3011,11 @@ function drawControls(){const inGame=screen==='play';
  txt((en?'Vertical shift: ':'Geser vertikal: ')+CTL.dy+'px',40,y,12.5,'#fff','left',true);btn(268,y-14,52,28,'▲','ctl_up','#44506e',12);btn(328,y-14,52,28,'▼','ctl_down','#44506e',12);y+=38;
  txt('Tap-to-move: '+(CTL.tapMove?'ON ✔':'OFF'),40,y,12.5,'#fff','left',true);btn(268,y-14,112,28,CTL.tapMove?'ON':'OFF','taptoggle',CTL.tapMove?'#2e8a5a':'#6e3a3a',12);y+=40;
  btn(40,y-12,150,30,en?'Reset buttons':'Reset tombol','ctl_reset','#8a3a3a',11.5);
- // PRATINJAU LANGSUNG: D-pad + tombol serang mini memakai CTL saat ini
+ // PRATINJAU LANGSUNG: joystick mini (basis + kenop) + tombol serang mini memakai CTL saat ini
  const pvA=CTL.alpha;ctx.save();ctx.globalAlpha=pvA;
- const pcx=CTL.mirror?330:90,pcy=y+52,arm=Math.round(30*CTL.scale);
- for(const[dd,ox,oy]of[['▲',0,-arm],['▼',0,arm],['◀',-arm,0],['▶',arm,0]]){ctx.fillStyle='rgba(16,22,40,.6)';ctx.beginPath();ctx.arc(pcx+ox,pcy+oy,arm/2,0,7);ctx.fill();txt(dd,pcx+ox,pcy+oy,11,'#fff','center',true);}
+ const pcx=CTL.mirror?330:90,pcy=y+52,jr=Math.max(30,Math.round(34*CTL.scale));
+ ctx.fillStyle='rgba(16,22,40,.6)';ctx.beginPath();ctx.arc(pcx,pcy,jr,0,7);ctx.fill();ctx.strokeStyle='rgba(255,255,255,.4)';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(pcx,pcy,jr-0.75,0,7);ctx.stroke();
+ ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.arc(pcx,pcy,Math.round(jr*0.45),0,7);ctx.fill();
  const acx=CTL.mirror?90:330,asz=Math.round(52*CTL.scale);rr(acx-asz/2,pcy-asz/2,asz,asz,12,'#c23b2e');txt('⚔️',acx,pcy-4,17,'#fff','center');txt(en?'ATTACK':'SERANG',acx,pcy+13,7.5,'#fff','center',true);
  ctx.restore();
  if(inGame)btn(140,584,140,40,L('back'),'back','#44506e',13);else btn(140,584,140,40,L('back'),'back','#44506e',13);}
@@ -3473,17 +3479,13 @@ function toGame(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left
 let pendingTap=null;
 cv.addEventListener('pointerdown',e=>{e.preventDefault();ac();const p=toGame(e);p.y-=topOff; // v2.3.1: samakan dengan offset gambar lapisan teratas (menu terpusat)
  if(screen==='play'&&G&&G.dlg&&!G.dlg.full&&p.x>=16&&p.x<=404&&p.y>=H-226-SA.b&&p.y<=H-70){G.dlg.full=true;return;} // ketuk kotak dialog = lengkapi teks typewriter dulu (perilaku RPG klasik)
- if(screen==='play'&&G&&uiTop()==='play'){const arm=dpadHit(ctlLayout(),p);if(arm){G.dpad.on=true;G.dpad.id=e.pointerId;G.dpad.dir=arm;G.tapPath=null;G.tapNpc=null;return;}} // D-pad: pointerId sendiri (multitouch dgn jempol kanan)
+ if(screen==='play'&&G&&uiTop()==='play'&&stickGrab(p)){G.joy.on=true;G.joy.id=e.pointerId;stickSet(p);G.tapPath=null;G.tapNpc=null;return;} // Joystick: pointerId sendiri (multitouch dgn jempol kanan); uiTop tetap gerbang anti-bocor dialog/cerita
  const b=pickButton(buttons,p.x,p.y);if(b){doAct(b.act);return;} // input HANYA ke state teratas (UI stack)
- if(screen==='play'&&G&&uiTop()==='play'){
-  if(CTL.tapMove){pendingTap={x:p.x,y:p.y,id:e.pointerId};}
-  else if((CTL.mirror?p.x>W-200:p.x<200)&&p.y>420){G.joy.on=true;G.joy.id=e.pointerId;G.joy.bx=p.x;G.joy.by=p.y;G.joy.dx=0;G.joy.dy=0;}}});
+ if(screen==='play'&&G&&uiTop()==='play'&&CTL.tapMove){pendingTap={x:p.x,y:p.y,id:e.pointerId};}});
 cv.addEventListener('pointermove',e=>{if(!G)return;const p=toGame(e);
- if(G.dpad.on&&e.pointerId===G.dpad.id){const arm=dpadHit(ctlLayout(),p);if(arm)G.dpad.dir=arm;}
- if(pendingTap&&e.pointerId===pendingTap.id&&Math.hypot(p.x-pendingTap.x,p.y-pendingTap.y)>14){G.joy.on=true;G.joy.id=e.pointerId;G.joy.bx=pendingTap.x;G.joy.by=pendingTap.y;G.joy.dx=0;G.joy.dy=0;pendingTap=null;} // geser jauh = joystick warisan
- if(!G.joy.on||e.pointerId!==G.joy.id)return;let dx=p.x-G.joy.bx,dy=p.y-G.joy.by;const d=Math.hypot(dx,dy);if(d>34){dx*=34/d;dy*=34/d;}G.joy.dx=dx/34;G.joy.dy=dy/34;});
-function joyOff(e){if(G&&G.joy.on&&e.pointerId===G.joy.id){G.joy.on=false;G.joy.dx=0;G.joy.dy=0;}
- if(G&&G.dpad.on&&e.pointerId===G.dpad.id){G.dpad.on=false;G.dpad.dir=null;} // pointerup satu jari TIDAK melepaskan jari lain
+ if(G.joy.on&&e.pointerId===G.joy.id){stickSet(p);return;} // stik mengikuti jempol pemiliknya (kenop terjepit di basis, vektor 8-arah)
+ if(pendingTap&&e.pointerId===pendingTap.id&&Math.hypot(p.x-pendingTap.x,p.y-pendingTap.y)>14)pendingTap=null;}); // geser jauh = BUKAN ketuk: batalkan tap-to-move (gerak kini urusan joystick)
+function joyOff(e){if(G&&G.joy.on&&e.pointerId===G.joy.id){G.joy.on=false;G.joy.dx=0;G.joy.dy=0;G.joy.kx=0;G.joy.ky=0;} // stik lepas -> kenop kembali ke pusat & gerak berhenti; pointerup satu jari TIDAK melepaskan jari lain
  if(pendingTap&&e.pointerId===pendingTap.id){const pt=pendingTap;pendingTap=null;
   if(screen==='play'&&G&&uiTop()==='play'&&CTL.tapMove){const wx=pt.x+G.camX,wy=pt.y+G.camY; // TAP-TO-MOVE / AUTO-INTERACT
    let npc=null;if(G.zone==='kota')for(const n of NPCS){if(Math.hypot(n.x*TILE+16-wx,n.y*TILE+16-wy)<52)npc=n;}
@@ -3672,7 +3674,7 @@ try{if(typeof window!=='undefined')window.__NQ={get S(){return S},set S(v){S=v},
  gainXP,startGame,skillUnlocked,useSkill,applyFx,hitMonster,hurtPlayer,isSolidPx,SOLID,SOLID_RECTS,HOUSES,hitBox,boxFree,nearFree,freePos,drawWorld,drawMap,DECO,pxRaster,pxBlit,PXS,PXPAL,questObjective,monsterZone,nextPortalTo,
  checkAch,loadSlot,setSlot,deleteSlot,slotInfo,LEVEL_CAP,L,STR,titleText,totalKills,questsClaimed,tierRarity,RARITY,doAct,
  BUILDS,COSTUMES,buildActive,buildCost,buyBuild,useBuild,statsFor,critChance,buyCostume,skillCost,skillMult,upgradeSkill,
- /* v2.1.1 */ FRAMES,ACH_BONUS,ACH_STAT,frameDef,frameUnlocked,buyFrame,achBonus,slotMeta:slotInfo,saveToSlot,tryDash,findPath,computeBackingScale,computeLayout,placeLabels,resizeCanvas,toGame,VW:()=>W,VH:()=>H,scaleK:()=>SCX,hitMinLogical,pickButton,uiStack,uiTop,ctlGet:()=>CTL,ctlAdjust,ITEM_DB,dbGet,questZone,monZones,setSafeArea,saGet:()=>SA,drawBestiary,drawControls,drawBag,drawProfile,drawQuests,drawWorldMap,drawShop,drawAch,drawDialogue,drawActionSlot,drawNineSlice,drawHUD,drawLobby,drawSlots,drawClass,drawHowto,drawPetScreen,drawBuild,drawSkill,drawKostum,drawStory,drawCongrats,bestTabSet:v=>{bestTab=v;},STORY,CHAPTERS,chapterState,currentChapter,startStory,drawEnding,drawCodex,onKill,eventSystem,uiChoice,giveItem,setStoryFlag,portalBlocked,elderFirstSeq,merchantSeq,syncStoryFlags,NPCS,claimQuest,openDialogue};}catch(e){}
+ /* v2.1.1 */ FRAMES,ACH_BONUS,ACH_STAT,frameDef,frameUnlocked,buyFrame,achBonus,slotMeta:slotInfo,saveToSlot,tryDash,findPath,computeBackingScale,computeLayout,placeLabels,resizeCanvas,toGame,VW:()=>W,VH:()=>H,scaleK:()=>SCX,hitMinLogical,pickButton,uiStack,uiTop,ctlGet:()=>CTL,ctlAdjust,ctlLayout,stickVector,stickSet,stickGrab,ITEM_DB,dbGet,questZone,monZones,setSafeArea,saGet:()=>SA,drawBestiary,drawControls,drawBag,drawProfile,drawQuests,drawWorldMap,drawShop,drawAch,drawDialogue,drawActionSlot,drawNineSlice,drawHUD,drawLobby,drawSlots,drawClass,drawHowto,drawPetScreen,drawBuild,drawSkill,drawKostum,drawStory,drawCongrats,bestTabSet:v=>{bestTab=v;},STORY,CHAPTERS,chapterState,currentChapter,startStory,drawEnding,drawCodex,onKill,eventSystem,uiChoice,giveItem,setStoryFlag,portalBlocked,elderFirstSeq,merchantSeq,syncStoryFlags,NPCS,claimQuest,openDialogue};}catch(e){}
 </script>
 </body>
 </html>
