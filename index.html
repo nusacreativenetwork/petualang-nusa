@@ -20,7 +20,7 @@
 <script>
 'use strict';
 /* ============================================================
-   PETUALANG NUSA v2.4.0 — RPG pixel offline rasa MMORPG
+   PETUALANG NUSA v2.4.1 — RPG pixel offline rasa MMORPG
    (pemain bot, chat kota, 5 zona, 2 boss, pet, pencapaian)
    Satu file, tanpa aset luar, canvas, WebAudio. Nusa Creative Network.
    Bagian: 1 Util&Data | 2 Save | 3 Audio | 4 State&Logika
@@ -2778,7 +2778,8 @@ function drawHUD(t){ // v2.1.1: panel status bersih — avatar berbingkai + nama
  const L=ctlLayout();ctx.save();ctx.globalAlpha=CTL.alpha;
  const armR={up:[L.dpCx,L.dpCy-L.arm],down:[L.dpCx,L.dpCy+L.arm],left:[L.dpCx-L.arm,L.dpCy],right:[L.dpCx+L.arm,L.dpCy]};
  for(const d in armR){const[cx,cy]=armR[d];const on=G.dpad.on&&G.dpad.dir===d;
-  rr(cx-L.arm/2,cy-L.arm/2,L.arm,L.arm,10,on?'rgba(255,217,77,.5)':'rgba(16,22,40,.5)');ctx.strokeStyle=on?'#ffd94d':'rgba(255,255,255,.4)';ctx.lineWidth=1.5;ctx.beginPath();ctx.roundRect(cx-L.arm/2+0.75,cy-L.arm/2+0.75,L.arm-1.5,L.arm-1.5,9);ctx.stroke();
+  /* v2.4.1: tombol arah BULAT (lingkaran penuh, diameter = arm — posisi/ukuran/hitbox sama) */
+  ctx.fillStyle=on?'rgba(255,217,77,.5)':'rgba(16,22,40,.5)';ctx.beginPath();ctx.arc(cx,cy,L.arm/2,0,7);ctx.fill();ctx.strokeStyle=on?'#ffd94d':'rgba(255,255,255,.4)';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(cx,cy,L.arm/2-0.75,0,7);ctx.stroke();
   txt({up:'▲',down:'▼',left:'◀',right:'▶'}[d],cx,cy,15,'#fff','center',true);}
  ctx.fillStyle='rgba(16,22,40,.5)';ctx.beginPath();ctx.arc(L.dpCx,L.dpCy,7,0,7);ctx.fill();
  // penanda tujuan tap-to-move
@@ -2847,7 +2848,7 @@ function drawLobby(t){const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0
  txt('🎮 '+(S.lang==='en'?'Controls':'Kontrol'),256,606,11,'#9fb6d8','center');buttons.push({x:196,y:592,w:120,h:28,act:'controls',st:uiCur});
  txt(L('sfx')+': '+(S.sfx?L('on'):L('off')),362,606,11,'#9fb6d8','center');buttons.push({x:322,y:592,w:84,h:28,act:'sfx',st:uiCur});
  if(newConfirmT>0){rr(30,548,360,30,9,'rgba(160,30,30,.9)');txt(S.lang==='en'?'⚠ Tap again = old progress DELETED!':'⚠ Ketuk sekali lagi = progres lama HAPUS!',210,563,12,'#fff','center',true);}
- txt('v2.4.0 • Nusa Creative Network',210,628,11,'#7d90b0','center');}
+ txt('v2.4.1 • Nusa Creative Network',210,628,11,'#7d90b0','center');}
 function drawClass(){menuBg();txt(L('choose'),210,54,25,'#ffd94d','center',true);
  const keys=Object.keys(CLASSES);keys.forEach((k,i)=>{const x=24+i*128,y=92;const sel=selClass===k;rr(x,y,116,232,12,sel?'#2c4a7a':'#232c48');if(sel){ctx.strokeStyle='#ffd94d';ctx.lineWidth=3;ctx.strokeRect(x,y,116,232);}
   drawChar(x+58,y+66,k,1,{walk:0,wepCol:CLASSES[k].wepCol[1]});txt(CLASSES[k].icon+' '+(S.lang==='en'?CLASSES[k].ne:CLASSES[k].n),x+58,y+112,14.5,'#fff','center',true);
@@ -3008,7 +3009,7 @@ function drawControls(){const inGame=screen==='play';
  // PRATINJAU LANGSUNG: D-pad + tombol serang mini memakai CTL saat ini
  const pvA=CTL.alpha;ctx.save();ctx.globalAlpha=pvA;
  const pcx=CTL.mirror?330:90,pcy=y+52,arm=Math.round(30*CTL.scale);
- for(const[dd,ox,oy]of[['▲',0,-arm],['▼',0,arm],['◀',-arm,0],['▶',arm,0]]){rr(pcx+ox-arm/2,pcy+oy-arm/2,arm,arm,7,'rgba(16,22,40,.6)');txt(dd,pcx+ox,pcy+oy,11,'#fff','center',true);}
+ for(const[dd,ox,oy]of[['▲',0,-arm],['▼',0,arm],['◀',-arm,0],['▶',arm,0]]){ctx.fillStyle='rgba(16,22,40,.6)';ctx.beginPath();ctx.arc(pcx+ox,pcy+oy,arm/2,0,7);ctx.fill();txt(dd,pcx+ox,pcy+oy,11,'#fff','center',true);}
  const acx=CTL.mirror?90:330,asz=Math.round(52*CTL.scale);rr(acx-asz/2,pcy-asz/2,asz,asz,12,'#c23b2e');txt('⚔️',acx,pcy-4,17,'#fff','center');txt(en?'ATTACK':'SERANG',acx,pcy+13,7.5,'#fff','center',true);
  ctx.restore();
  if(inGame)btn(140,584,140,40,L('back'),'back','#44506e',13);else btn(140,584,140,40,L('back'),'back','#44506e',13);}
