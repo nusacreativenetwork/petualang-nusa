@@ -4,16 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Petualang Nusa — RPG Pixel 2D Offline</title>
-<!-- PWA: installable + fully offline after the first visit (GitHub Pages
-     deployment). All references are relative; on file:// or portals
-     without these files they simply 404 and the game runs as before. -->
-<meta name="theme-color" content="#000000">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Petualang Nusa">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png">
 <style>
   /* v2.3.0 CSS SHELL: reset + body hitam flex-center + kanvas pixelated (pola shell resmi v2.2.x, tanpa peringatan putar — game kembali PORTRAIT) */
   *{margin:0;padding:0;box-sizing:border-box;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -30,7 +20,7 @@
 <script>
 'use strict';
 /* ============================================================
-   PETUALANG NUSA v2.3.1 — RPG pixel offline rasa MMORPG
+   PETUALANG NUSA v2.4.0 — RPG pixel offline rasa MMORPG
    (pemain bot, chat kota, 5 zona, 2 boss, pet, pencapaian)
    Satu file, tanpa aset luar, canvas, WebAudio. Nusa Creative Network.
    Bagian: 1 Util&Data | 2 Save | 3 Audio | 4 State&Logika
@@ -707,73 +697,1632 @@ function shade(hex,f){ // turunkan varian terang/gelap dari warna hex — shadin
  const out='#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1);_shadeCache.set(key,out);return out;}
 function hash2(x,y){let h=(x*374761393+y*668265263)^0x5bf03635;h=(h^(h>>13))*1274126177;return((h^(h>>16))>>>0)/4294967295;} // deterministik per petak (tanpa Math.random -> peta stabil antar frame)
 function mkCanvas(w,h){try{if(typeof document==='undefined'||typeof document.createElement!=='function')return null;const c=document.createElement('canvas');c.width=w;c.height=h;return c;}catch(e){return null;}}
-const _patCache={};
-function groundPat(z){ // pola tekstur tanah 96x96 per zona, digambar sekali lalu diulang (murah di HP)
- if(z in _patCache)return _patCache[z];
- const zn=ZONES[z];const c=mkCanvas(96,96);if(!c){_patCache[z]=null;return null;}
- const g=c.getContext('2d');if(!g){_patCache[z]=null;return null;}
- const base=zn.ground;g.fillStyle=base;g.fillRect(0,0,96,96);
- const R=seeded(z.length*131+base.length*17+96);
- const dot=(col,n,sz)=>{g.fillStyle=col;for(let i=0;i<n;i++)g.fillRect(Math.floor(R()*96),Math.floor(R()*96),sz,sz);};
- dot(shade(base,0.93),260,2);dot(shade(base,1.07),220,2);dot(shade(base,0.86),90,3);dot(shade(base,1.14),70,1);
- if(z==='kota'||z==='hutan'){g.strokeStyle=shade(base,1.22);g.lineWidth=1;for(let i=0;i<70;i++){const x=Math.floor(R()*96),y=Math.floor(R()*96);g.beginPath();g.moveTo(x,y);g.lineTo(x-1,y-3);g.moveTo(x+2,y);g.lineTo(x+3,y-4);g.stroke();}
-  g.fillStyle=shade(base,0.8);for(let i=0;i<10;i++)g.fillRect(Math.floor(R()*90),Math.floor(R()*90),5,3);}
- else if(z==='gua'){g.strokeStyle=shade(base,0.7);for(let i=0;i<16;i++){const x=Math.floor(R()*90),y=Math.floor(R()*90);g.beginPath();g.moveTo(x,y);g.lineTo(x+4,y+2);g.lineTo(x+7,y);g.stroke();}dot('#8f96b8',60,1);dot('#2f3247',70,2);}
- else if(z==='puncak'){dot('#2e1d1d',120,3);dot('#8a5a47',60,2);g.fillStyle='rgba(255,122,60,.5)';for(let i=0;i<8;i++)g.fillRect(Math.floor(R()*96),Math.floor(R()*96),2,2);}
- else if(z==='pantai'){g.strokeStyle=shade(base,0.9);for(let i=0;i<22;i++){const x=Math.floor(R()*80),y=Math.floor(R()*96);g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+5,y-2,x+10,y);g.stroke();}dot('#fff2df',26,2);dot(shade(base,1.1),120,2);}
- else if(z==='es'){dot('#ffffff',150,1);dot(shade(base,0.92),120,2);g.fillStyle='rgba(255,255,255,.65)';for(let i=0;i<12;i++){const x=Math.floor(R()*96),y=Math.floor(R()*96);g.fillRect(x,y,3,1);g.fillRect(x+1,y-1,1,3);}}
- _patCache[z]=c;return c;}
-function pathPat(z){
- const key='p:'+z;if(key in _patCache)return _patCache[key];
- const zn=ZONES[z];const c=mkCanvas(96,96);if(!c){_patCache[key]=null;return null;}
- const g=c.getContext('2d');if(!g){_patCache[key]=null;return null;}
- const base=zn.path;g.fillStyle=base;g.fillRect(0,0,96,96);
- const R=seeded(z.length*57+31);
- const dot=(col,n,sz)=>{g.fillStyle=col;for(let i=0;i<n;i++)g.fillRect(Math.floor(R()*96),Math.floor(R()*96),sz,sz);};
- dot(shade(base,0.92),200,2);dot(shade(base,1.08),160,2);dot(shade(base,0.82),46,4);
- g.strokeStyle=shade(base,0.78);for(let i=0;i<10;i++){const x=Math.floor(R()*88),y=Math.floor(R()*88);g.strokeRect(x,y,7,5);} // batu pijakan
- _patCache[key]=c;return c;}
-function waterPat(){
- if('w' in _patCache)return _patCache['w'];
- const c=mkCanvas(96,96);if(!c){_patCache['w']=null;return null;}
- const g=c.getContext('2d');if(!g){_patCache['w']=null;return null;}
- g.fillStyle='#5aa8d0';g.fillRect(0,0,96,96);g.fillStyle='#4a98c4';g.fillRect(0,0,96,10);g.fillRect(0,32,96,10);g.fillRect(0,64,96,10);
- g.strokeStyle='rgba(255,255,255,.4)';for(let i=0;i<14;i++){const x=Math.floor(Math.random()*80),y=Math.floor(Math.random()*96);g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+4,y-2,x+9,y);g.stroke();}
- g.fillStyle='#6fc0e4';g.fillRect(0,16,96,5);g.fillRect(0,48,96,5);g.fillRect(0,80,96,5);
- _patCache['w']=c;return c;}
-/* v2.1.1 — PERBAIKAN BUG RENDER HP: createPattern DIBUANG TOTAL.
-   Di WebView Android (GPU Mali) fill pola 96x96 yang dibuat ulang tiap frame rusak parah:
-   tanah hitam + smear diagonal raksasa, sementara semua fillRect biasa normal.
-   Penggantinya: seluruh lapisan tanah zona (tekstur + variasi petak + jalan + laut statis)
-   dilukis SEKALI ke kanvas luar-layar seukuran zona, lalu tiap frame cukup satu drawImage —
-   jalur gambar paling kokoh di semua GPU. Tekstur 96x96 dari groundPat/pathPat/waterPat
-   tetap dipakai, tapi kini hanya sebagai SUMBER yang dicap manual dengan drawImage. */
+/* ===== v2.4.0 SENI PIKSEL ASLI: peta piksel (string grid) + palet, diraster sekali ke kanvas offscreen ===== */
+/* ============ v2.4.0 — PIXEL ART ASLI: peta piksel + palet (pola Lompat Nusa) ============
+   SEMUA sprite dunia (karakter, NPC, monster, pet, dekor, petak zona, bangunan) kini adalah
+   PETA PIKSEL: larik string SATU karakter per piksel di atas palet PXPAL, diraster SEKALI ke
+   kanvas luar-layar lalu di-blit utuh dengan smoothing mati pada skala bilangan bulat (PXU).
+   Tidak ada lagi gambar vektor/gradasi prosedural untuk sprite & petak. Varian warna
+   (kelas/NPC/monster/kostum/senjata/zona) = pemetaan-ulang palet saat raster (ov);
+   siluet flash/beku = raster satu warna. */
+const PXU=2; // 1 piksel sprite = 2 piksel logis
+const PXPAL={
+ '0':'#20242e','1':'#ffffff','2':'#ffd94d','3':'#e8b93b',
+ 's':'#f2c79b','S':'#d9a06b','e':'#eee0bc',
+ 'h':'#4a3220','H':'#6e4f30',
+ 'C':'#e2543e','c':'#f07a5f','D':'#b03a28',
+ 'p':'#3a3f4a','b':'#2a2118','B':'#4a3826',
+ 'W':'#b8c4cc','w':'#7e8a94','V':'#eef4f8',
+ 'u':'#7a4a21','U':'#96602c','n':'#5e3a1a',
+ 'g':'#3f9e4d','G':'#256b33','l':'#57b563','L':'#6fce7d','d':'#2f7a3d',
+ 'a':'#57a8e8','A':'#7cc4ff','q':'#3e7fe2','Q':'#3a6ea8',
+ 't':'#8a8f9e','T':'#9aa0ae','r':'#767b89','R':'#c2c8d2',
+ '!':'#c22e2e','o':'#ff7a3c','O':'#ffb03a','y':'#ffe066',
+ 'x':'#7ad0ff','X':'#3e9fd8','z':'#c07aff',
+ 'M':'#59d867','m':'#7fe08a','N':'#2f9e44','F':'#1f7030',
+ 'E':'#e8e4d8','f':'#cfc9ba',
+ 'j':'#2c2121','J':'#453232','~':'#ff8fb3',
+ '^':'#a8432f','v':'#c05a40','&':'#7e3222',
+ '4':'#79b657','5':'#679c49','6':'#8fc46e',
+ '7':'#d9b77c','8':'#c9a86a','9':'#e8dcc4',
+ '%':'rgba(0,0,0,0.20)','*':'rgba(122,208,255,0.30)'
+};
+const PXS={
+/* ---- petak zona: templat tekstur (4/5/6 tanah & 7/8/9 jalan diwarnai per zona) ---- */
+tgA:[
+"6464645464646465",
+"6444644444644444",
+"6544444444444444",
+"4444544444454444",
+"4444445644444444",
+"4444444444444444",
+"5444444454444445",
+"4445444444444444",
+"4444444444444444",
+"4444445644444444",
+"4444544444445444",
+"5444444444444444",
+"4444444444444444",
+"4444444444544444",
+"4444446444444444",
+"4444444444445444"],
+tgB:[
+"4444446544444444",
+"4444444444444444",
+"4446544444444444",
+"5444444444445444",
+"4444444444444444",
+"4544444444444444",
+"4444444444444444",
+"4444445444444444",
+"4444444444444544",
+"4444444444444444",
+"4454444444444444",
+"4444444544444444",
+"5444444444444444",
+"4444444444445444",
+"4444445444444444",
+"4444444444544444"],
+tgC:[
+"4444444444444445",
+"4444544444444444",
+"4444444444444444",
+"4444444444544444",
+"5444444444444444",
+"4444445444444444",
+"4444444444444454",
+"4444444444444444",
+"4544444444544444",
+"4444445444444444",
+"4444444444444444",
+"4444544444444445",
+"4444444444444444",
+"4444444444444444",
+"4444444445444444",
+"4445444444444444"],
+tpA:[
+"7172817179717217",
+"7111211179711217",
+"8719717211111118",
+"1111112111219711",
+"1911111112111111",
+"1112179111121111",
+"1111111112111191",
+"8119711111118111",
+"1171119711111118",
+"1111112111911111",
+"1111111121112111",
+"9118711111191111",
+"1111117111111811",
+"1181119811111119",
+"1111111119111111",
+"1119711211118111"],
+twA:[
+"aaaaaaaaaaaaaaaa",
+"aAAaaaaaaaaaAAaa",
+"aaaaaaqqaaaaaaaa",
+"aaaaaaaaaAAaaaaa",
+"aaAAaaaaaaaaaaaa",
+"aaaaaaaaAAaaaaaa",
+"qaaaaaaaaaaaAAaa",
+"aaaAAaaaaaaaaaaa",
+"aaaaaaaaqqaaaaaa",
+"aAAaaaaaaaaaaAAa",
+"aaaaaAAaaaaaaaaa",
+"aaaaqaaaaaaaaaaa",
+"aaAAaaaaaaaaAAaa",
+"aaaaaaaaAAaaqaaa",
+"aaaaaaaaaaaaaaaa",
+"aaAAaaqaaaaAAaaa"],
+twB:[
+"aaaaaaaaaaaaaaaa",
+"aaaAAaaaaAAaaaaa",
+"aaaaaaaaaaaaqaaa",
+"aAAaaaaAAaaaaaaa",
+"aaaaaaaaaaaaaaaa",
+"aaaaqqaaaaaAAaaa",
+"aaAAaaaaaaaaaaaa",
+"aaaaaaaaAAaaaAAa",
+"aaaaaAAaaaaaaaaa",
+"qaaaaaaaaaaqaaaa",
+"aaaAAaaaaaaaaaaa",
+"aaaaaaaaaAAaaaaa",
+"aAAaaaaaaaaaaaaa",
+"aaaaaAAaqaaaAAaa",
+"aaaaaaaaaaaaaaaa",
+"aaaaaAAaaaaaaaaa"],
+tdeep:[
+"QQQQQQQQQQQQQQQQ",
+"QQaaQQQQQQaaQQQQ",
+"QQQQQQQQQQQQQQQQ",
+"QQQQQaaQQQQQQQQQ",
+"QaaQQQQQQQQQQaaQ",
+"QQQQQQQQaaQQQQQQ",
+"QQQQQQQQQQQQQQQQ",
+"QQQaaQQQQQQaaQQQ",
+"QQQQQQQQQQQQQQQQ",
+"QQQQQQaaQQQQQQQQ",
+"QaaQQQQQQQQQQaaQ",
+"QQQQQQQQQQaaQQQQ",
+"QQQQQQQQQQQQQQQQ",
+"QQQaaQQQQQQaaQQQ",
+"QQQQQQQQQQQQQQQQ",
+"QQQQQQQaaQQQQQQQ"],
+/* ---- dekor petak ---- */
+treeBase:[
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"......nunu......",
+"......nUun......",
+"......nunu......",
+".....nnunu......",
+"....nnnunnn.....",
+"...nnnnunnnn...."],
+treeTop:[
+".......llll.......",
+".....llggggll.....",
+"....lggggggggL....",
+"...gggggggggggl...",
+"..lgggLLgggggggl..",
+"..gggllllgggGggg..",
+".lggggggggggggGl..",
+".gggGgggggggGGgg..",
+"..ggggggggggggg...",
+"..GgggggLLggggG...",
+"...gggggggggg.....",
+"....GGgGGgGG......"],
+treeFruit:[
+"..................",
+"..................",
+"..................",
+".....!!...........",
+"..................",
+"..........OO......",
+"..................",
+"..!!..............",
+"..................",
+".......!!........."],
+palmBase:[
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+".......uu.......",
+".......uu.......",
+".......uu.......",
+".......uu.......",
+".......uu.......",
+".......uu.......",
+".......uu.......",
+".......uu.......",
+"......uuuu......",
+".....uuuuuu....."],
+palmTop:[
+"..gg..........gg....",
+".gllg........gllg...",
+"..gllgg....ggllg....",
+"...gllgggggllg......",
+"....gglggggllg......",
+".....gggggggg.......",
+"......gguugg........",
+".....uuu..uuu.......",
+"....unnu..unnu......",
+"....unnu..unnu......",
+".....uu....uu......."],
+pine:[
+".......11.......",
+"......1111......",
+".....1GGGG1.....",
+"....1GGGGGG1....",
+"....11GGG11.....",
+"...1GGGGGGG1....",
+"...11GGGGG11....",
+"..1GGGGGGGGG1...",
+"..111GGGGG111...",
+".1GGGGGGGGGGG1..",
+".111GGGGGGG111..",
+"1GGGGGGGGGGGGG1.",
+"111GGGGGGGG111..",
+".......uu.......",
+".......uu.......",
+".......uu.......",
+"......uuuu......",
+".....uuuuuu....."],
+flowerA:[
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"..g...g....g....",
+"..g..~g...~g....",
+".~g~..g..~1~....",
+"..g..~g~..g.....",
+"..g...g..~g~....",
+".ggg.ggg..g.....",
+"..g...g..ggg...."],
+flowerB:[
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"..g...g....g....",
+"..g..yg...yg....",
+".ygy..g..y1y....",
+"..g..ygy..g.....",
+"..g...g..ygy....",
+".ggg.ggg..g.....",
+"..g...g..ggg...."],
+shell:[
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"....eSSSSSe.....",
+"...SeeeeeeeS....",
+"...SeSeSeSeS....",
+"....eeeeeee.....",
+"................",
+"......e..e......"],
+shellStar:[
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"...........O....",
+"..........OOO...",
+"...........O...."],
+snow:[
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+".....111111.....",
+"...11AAAAAAA1...",
+"..1AAAAAAAAAA1..",
+"..1AAAAAAAAAA1..",
+"...1111111111..."],
+crystal:[
+"................",
+"................",
+".....x..........",
+"....xXx.........",
+"....xXx...x.....",
+"...xxXx..xXx....",
+"...xXXx..xXx....",
+"..xxXXx.xXXx....",
+"..xXXXx.xXXx....",
+"..xXXx...xx.....",
+".tttttttttttt...",
+".tTTTTTTTTTTt..."],
+crysGlow:[
+"....................",
+"....................",
+"......**............",
+"....**....**........",
+"...**......**.......",
+"..**...xx...**......",
+"..**..xxxx..**......",
+"...**..xx..**.......",
+"....**....**........",
+"......**............"],
+lava0:[
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"....jjjjjj......",
+"..jjJJJJJJjj....",
+"..jJJooJJJJj....",
+"..jJJJJooJJj....",
+"...jjjjjjjj....."],
+lava1:[
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"....jjjjjj......",
+"..jjJJJJJJjj....",
+"..jJJoJJJJJj....",
+"..jJJJJJooJj....",
+"...jjjjjjjj....."],
+spark:[
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"........11......",
+"........11......"],
+/* ---- bangunan kota: rumah 38x32 (76x64 logis) ---- */
+houseA:[
+"............................tt........",
+"............................tt........",
+"..........^^^^^^^^^^^^^^^^^^..........",
+".........^^^^^^^^^^^^^^^^^^^^.........",
+"........^^^^^^^^^^^^^^^^^^^^^^........",
+".......^^^^^^^^^^^^^^^^^^^^^^^^.......",
+"......vvvvvvvvvvvvvvvvvvvvvvvvvv......",
+".....vvvvvvvvvvvvvvvvvvvvvvvvvvvv.....",
+"....&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&....",
+"...^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^...",
+"..^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^..",
+"..vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv..",
+"..&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&..",
+"..neeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeen..",
+"..neeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeen..",
+"..nee9yyy9eeeeeeeeeeeeeeeeee9yyy9een..",
+"..nee9yuy9eeeeeeeeeeeeeeeeee9yuy9een..",
+"..nee9yyy9eeeeeeeeeeeeeeeeee9yyy9een..",
+"..neeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeen..",
+"..neeeeeeeeeeeeeeUUUUeeeeeeeeeeeeeen..",
+"..neeeeeeeeeeeeeeUuuUeeeeeeeeeeeeeen..",
+"..neeeeeeeeeeeeeeUuuUeeeeeeeeeeeeeen..",
+"..neeeeeeeeeeeeeeUuuUeeeeeeeeeeeeeen..",
+"..neeeeeeeeeeeeeeUu2Ueeeeeeeeeeeeeen..",
+"..neeeeeeeeeeeeeeUuuUeeeeeeeeeeeeeen..",
+"..neeeeeeeeeeeeeeUuuUeeeeeeeeeeeeeen..",
+"..neeeeeeeeeeeeeeUUUUeeeeeeeeeeeeeen..",
+"..nttttttttttttttttttttttttttttttttn..",
+"..nttttttttttttttttttttttttttttttttn..",
+"...............tttttttt..............."],
+houseB:[
+"............................tt........",
+"............................tt........",
+"..........^^^^^^^^^^^^^^^^^^..........",
+".........^^^^^^^^^^^^^^^^^^^^.........",
+"........^^^^^^^^^^^^^^^^^^^^^^........",
+".......^^^^^^^^^^^^^^^^^^^^^^^^.......",
+"......vvvvvvvvvvvvvvvvvvvvvvvvvv......",
+".....vvvvvvvvvvvvvvvvvvvvvvvvvvvv.....",
+"....&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&....",
+"...^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^...",
+"..^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^..",
+"..vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv..",
+"..&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&..",
+"..neeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeen..",
+"..neeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeen..",
+"..nee9yyy9eeeeeeeeeeeeeeeeee9yyy9een..",
+"..nee9yuy9eeeeeeeeeeeeeeeeee9yuy9een..",
+"..nee9yyy9eeeeeeeeeeeeeeeeee9yyy9een..",
+"..neeeeeeeeeeee!9!9!9!9eeeeeeeeeeeen..",
+"..neeeeeeeeeeeeeeUUUUeeeeeeeeeeeeeen..",
+"..neeeeeeeeeeeeeeUuuUeeeeeeeeeeeeeen..",
+"..neeeeeeeeeeeeeeUuuUeeeeeeeeeeeeeen..",
+"..neeeeeeeeeeeeeeUuuUeeeeeeeeeeeeeen..",
+"..neeeeeeeeeeeeeeUu2Ueeeeeeeeeeeeeen..",
+"..neeeeeeeeeeeeeeUuuUeeeeeeeeeeeeeen..",
+"..neeeeeeeeeeeeeeUuuUeeeeeeeeeeeeeen..",
+"..neeeeeeeeeeeeeeUUUUeeeeeeeeeeeeeen..",
+"..nttttttttttttttttttttttttttttttttn..",
+"..nttttttttttttttttttttttttttttttttn..",
+"...............tttttttt..............."],
+smoke:[
+"....",
+".11.",
+"1111",
+".11."],
+fount0:[
+".........tttttttt.........",
+".......ttTTTTTTTTtt.......",
+"......tTTttttttttTTt......",
+".....tTTtaaaaaaaaTTt......",
+"....tTTtaAAAAAAAAaatTt....",
+"....tTtaAAAAAAAAAAAatT....",
+"...tTTtaAAAAAAAAAAAAatT...",
+"...tTtaAAAAAAAAAAAAatT....",
+"....tTtaAAAAAAAAAAatT.....",
+"....tTTtaaaaaaaaaatTT.....",
+".....tTTttttttttTTt.......",
+"......tTTTTTTTTTTt........",
+".......tttttttttt.........",
+"........tttttttt.........."],
+fount1:[
+".........tttttttt.........",
+".......ttTTTTTTTTtt.......",
+"......tTTttttttttTTt......",
+".....tTTtaaaaaaaaTTt......",
+"....tTTtaAAAAAAAAaatTt....",
+"....tTtaAAAAAAAAAAAatT....",
+"...tTTtaAAAAAAAAAAAAatT...",
+"...tTtaAAAAAAAAAAAAatT....",
+"....tTtaAAAAAAAAAAatT.....",
+"....tTTtaaaaaaaaaatTT.....",
+".....tTTttttttttTTt.......",
+"......tTTTTTTTTTTt........",
+".......tttttttttt.........",
+"........tttttttt.........."],
+portal0:[
+"....tttttttttttttttt....",
+"...tuUUUUUUUUUUUUUUt....",
+"...tuU............Ut....",
+"...tuUUUUUUUUUUUUUUt....",
+"....tttttttttttttttt....",
+".........t....t.........",
+"......zzzzzzzz..........",
+"....zz........zz........",
+"...z............z.......",
+"..z..............z......",
+"..z..............z......",
+"..z..............z......",
+"..z..............z......",
+"...z............z.......",
+"....zz........zz........",
+"......zzzzzzzz..........",
+".........t....t.........",
+".........t....t.........",
+".........t....t.........",
+".........t....t.........",
+"........ttt..ttt........",
+".......ttttt.tttt.......",
+".......tttt...ttt......."],
+portal1:[
+"....tttttttttttttttt....",
+"...tuUUUUUUUUUUUUUUt....",
+"...tuU............Ut....",
+"...tuUUUUUUUUUUUUUUt....",
+"....tttttttttttttttt....",
+".........t....t.........",
+".....zzzzzzzzzz.........",
+"....z..........z........",
+"...z............z.......",
+"..z..............z......",
+"..z..............z......",
+"..z..............z......",
+"..z..............z......",
+"...z............z.......",
+"....z..........z........",
+".....zzzzzzzzzz.........",
+".........t....t.........",
+".........t....t.........",
+".........t....t.........",
+".........t....t.........",
+"........ttt..ttt........",
+".......ttttt.tttt.......",
+".......tttt...ttt......."],
+shadow:[
+".%%%%%%%%%%.",
+"%%%%%%%%%%%%",
+".%%%%%%%%%%."],
+orb:[
+"..mmm..",
+".mMMMMm",
+"mMMMMMm",
+"mMMM1Mm",
+"mMMMMMm",
+".mMMMMm",
+"..mmm.."]
+};
+/* ---- karakter manusia 18x24: jangkar kaki di baris terbawah ---- */
+Object.assign(PXS,{
+pendekar_i:[
+"..................",
+"..................",
+"..................",
+".....!!!!!!!!.....",
+"....!!!!!!!!!!....",
+"....!!!!!!!!!!....",
+"....ssssssssss....",
+"...ssssssssssss...",
+"...ss0sssss0sss...",
+"...ssssssssssss...",
+"...sssssSSssss....",
+"....ssssssssss....",
+"..DDccccccccccDD..",
+"..DDcCCCCCCCCDDD..",
+"..sscCCCCCCCCDss..",
+"..sscCCCCCCCCDss..",
+"....uuuu22uuuu....",
+"....CCCCCCCCCC....",
+"....pppp..pppp....",
+"....pppp..pppp....",
+"....pppp..pppp....",
+"....pppp..pppp....",
+"...bbbb....bbbb...",
+"...bbbb....bbbb..."],
+pendekar_w1:[
+"..................",
+"..................",
+"..................",
+".....!!!!!!!!.....",
+"....!!!!!!!!!!....",
+"....!!!!!!!!!!....",
+"....ssssssssss....",
+"...ssssssssssss...",
+"...ss0sssss0sss...",
+"...ssssssssssss...",
+"...sssssSSssss....",
+"....ssssssssss....",
+"..DDccccccccccDD..",
+"..DDcCCCCCCCCDDD..",
+"..sscCCCCCCCCDss..",
+"..sscCCCCCCCCDss..",
+"....uuuu22uuuu....",
+"....CCCCCCCCCC....",
+"....pppp..pppp....",
+"....pppp..pppp....",
+"....pppp...ppp....",
+"....pppp..........",
+"...bbbb.....bbbb..",
+"...bbbb..........."],
+pendekar_w2:[
+"..................",
+"..................",
+"..................",
+".....!!!!!!!!.....",
+"....!!!!!!!!!!....",
+"....!!!!!!!!!!....",
+"....ssssssssss....",
+"...ssssssssssss...",
+"...ss0sssss0sss...",
+"...ssssssssssss...",
+"...sssssSSssss....",
+"....ssssssssss....",
+"..DDccccccccccDD..",
+"..DDcCCCCCCCCDDD..",
+"..sscCCCCCCCCDss..",
+"..sscCCCCCCCCDss..",
+"....uuuu22uuuu....",
+"....CCCCCCCCCC....",
+"....pppp..pppp....",
+"....pppp..pppp....",
+"...ppp....pppp....",
+"........pppp......",
+"..bbbb.....bbbb...",
+"...........bbbb..."],
+pemanah_i:[
+"..................",
+"..................",
+".....dddddddd.....",
+"....dddddddddd....",
+"...dddddddddddd...",
+"...ddssssssssdd...",
+"...ssssssssssss...",
+"...ssssssssssss...",
+"...ss0sssss0sss...",
+"...ssssssssssss...",
+"...sssssSSssss....",
+"....ssssssssss....",
+"..DDccccccccccDD..",
+"..DDcCCCCCCCCDDD..",
+"..sscCCCCCCCCDss..",
+"..sscCCCCCCCCDss..",
+"....uuuu22uuuu....",
+"....CCCCCCCCCC....",
+"....pppp..pppp....",
+"....pppp..pppp....",
+"....pppp..pppp....",
+"....pppp..pppp....",
+"...bbbb....bbbb...",
+"...bbbb....bbbb..."],
+pemanah_w1:[
+"..................",
+"..................",
+".....dddddddd.....",
+"....dddddddddd....",
+"...dddddddddddd...",
+"...ddssssssssdd...",
+"...ssssssssssss...",
+"...ssssssssssss...",
+"...ss0sssss0sss...",
+"...ssssssssssss...",
+"...sssssSSssss....",
+"....ssssssssss....",
+"..DDccccccccccDD..",
+"..DDcCCCCCCCCDDD..",
+"..sscCCCCCCCCDss..",
+"..sscCCCCCCCCDss..",
+"....uuuu22uuuu....",
+"....CCCCCCCCCC....",
+"....pppp..pppp....",
+"....pppp..pppp....",
+"....pppp...ppp....",
+"....pppp..........",
+"...bbbb.....bbbb..",
+"...bbbb..........."],
+pemanah_w2:[
+"..................",
+"..................",
+".....dddddddd.....",
+"....dddddddddd....",
+"...dddddddddddd...",
+"...ddssssssssdd...",
+"...ssssssssssss...",
+"...ssssssssssss...",
+"...ss0sssss0sss...",
+"...ssssssssssss...",
+"...sssssSSssss....",
+"....ssssssssss....",
+"..DDccccccccccDD..",
+"..DDcCCCCCCCCDDD..",
+"..sscCCCCCCCCDss..",
+"..sscCCCCCCCCDss..",
+"....uuuu22uuuu....",
+"....CCCCCCCCCC....",
+"....pppp..pppp....",
+"....pppp..pppp....",
+"...ppp....pppp....",
+"........pppp......",
+"..bbbb.....bbbb...",
+"...........bbbb..."],
+penyihir_i:[
+".......zz.........",
+"......zzzz........",
+".....zzzzzz.......",
+"....zzzzzzzz......",
+"..zzzzzzzzzzzz....",
+"..zzzzzzzzzzzz....",
+"....ssssssssss....",
+"...ssssssssssss...",
+"...ss0sssss0sss...",
+"...ssssssssssss...",
+"...sssssSSssss....",
+"....ssssssssss....",
+"..DDccccccccccDD..",
+"..DDcCCCCCCCCDDD..",
+"..sscCCCCCCCCDss..",
+"...CCCCCCCCCCCC...",
+"...CCCCCCCCCCCC...",
+"..CCCCCCCCCCCCCC..",
+"..CCCCCC22CCCCCC..",
+"..CCCCCCCCCCCCCC..",
+"..DCCCCCCCCCCCCD..",
+"...CCCCCCCCCCCC...",
+"....bb......bb....",
+"....bb......bb...."],
+penyihir_w1:[
+".......zz.........",
+"......zzzz........",
+".....zzzzzz.......",
+"....zzzzzzzz......",
+"..zzzzzzzzzzzz....",
+"..zzzzzzzzzzzz....",
+"....ssssssssss....",
+"...ssssssssssss...",
+"...ss0sssss0sss...",
+"...ssssssssssss...",
+"...sssssSSssss....",
+"....ssssssssss....",
+"..DDccccccccccDD..",
+"..DDcCCCCCCCCDDD..",
+"..sscCCCCCCCCDss..",
+"...CCCCCCCCCCCC...",
+"...CCCCCCCCCCCC...",
+"..CCCCCCCCCCCCCC..",
+"..CCCCCC22CCCCCC..",
+"..CCCCCCCCCCCCCC..",
+"..DCCCCCCCCCCCCD..",
+"...CCCCCCCCCCCC...",
+".....bb....bb.....",
+"....bb......bb...."],
+penyihir_w2:[
+".......zz.........",
+"......zzzz........",
+".....zzzzzz.......",
+"....zzzzzzzz......",
+"..zzzzzzzzzzzz....",
+"..zzzzzzzzzzzz....",
+"....ssssssssss....",
+"...ssssssssssss...",
+"...ss0sssss0sss...",
+"...ssssssssssss...",
+"...sssssSSssss....",
+"....ssssssssss....",
+"..DDccccccccccDD..",
+"..DDcCCCCCCCCDDD..",
+"..sscCCCCCCCCDss..",
+"...CCCCCCCCCCCC...",
+"...CCCCCCCCCCCC...",
+"..CCCCCCCCCCCCCC..",
+"..CCCCCC22CCCCCC..",
+"..CCCCCCCCCCCCCC..",
+"..DCCCCCCCCCCCCD..",
+"...CCCCCCCCCCCC...",
+"....bb....bb......",
+"....bb......bb...."],
+vil_i:[
+"..................",
+"..................",
+"..................",
+".....hhhhhhhh.....",
+"....hhhhhhhhhh....",
+"....hhhhhhhhhh....",
+"....ssssssssss....",
+"...ssssssssssss...",
+"...ss0sssss0sss...",
+"...ssssssssssss...",
+"...sssssSSssss....",
+"....ssssssssss....",
+"..DDccccccccccDD..",
+"..DDcCCCCCCCCDDD..",
+"..sscCCCCCCCCDss..",
+"..sscCCCCCCCCDss..",
+"....uuuuuuuuuu....",
+"....CCCCCCCCCC....",
+"....pppp..pppp....",
+"....pppp..pppp....",
+"....pppp..pppp....",
+"....pppp..pppp....",
+"...bbbb....bbbb...",
+"...bbbb....bbbb..."],
+vil_w1:[
+"..................",
+"..................",
+"..................",
+".....hhhhhhhh.....",
+"....hhhhhhhhhh....",
+"....hhhhhhhhhh....",
+"....ssssssssss....",
+"...ssssssssssss...",
+"...ss0sssss0sss...",
+"...ssssssssssss...",
+"...sssssSSssss....",
+"....ssssssssss....",
+"..DDccccccccccDD..",
+"..DDcCCCCCCCCDDD..",
+"..sscCCCCCCCCDss..",
+"..sscCCCCCCCCDss..",
+"....uuuuuuuuuu....",
+"....CCCCCCCCCC....",
+"....pppp..pppp....",
+"....pppp..pppp....",
+"....pppp...ppp....",
+"....pppp..........",
+"...bbbb.....bbbb..",
+"...bbbb..........."],
+vil_w2:[
+"..................",
+"..................",
+"..................",
+".....hhhhhhhh.....",
+"....hhhhhhhhhh....",
+"....hhhhhhhhhh....",
+"....ssssssssss....",
+"...ssssssssssss...",
+"...ss0sssss0sss...",
+"...ssssssssssss...",
+"...sssssSSssss....",
+"....ssssssssss....",
+"..DDccccccccccDD..",
+"..DDcCCCCCCCCDDD..",
+"..sscCCCCCCCCDss..",
+"..sscCCCCCCCCDss..",
+"....uuuuuuuuuu....",
+"....CCCCCCCCCC....",
+"....pppp..pppp....",
+"....pppp..pppp....",
+"...ppp....pppp....",
+"........pppp......",
+"..bbbb.....bbbb...",
+"...........bbbb..."],
+bun:[
+"..................",
+".......hh.........",
+"......hhhh........",
+"......hhhh........"],
+cape:[
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+".!!............!!.",
+".!!............!!.",
+".!!............!!.",
+".!!............&&.",
+".!!............&&.",
+".!!............&&.",
+".!!............&&.",
+".!!............&&.",
+".!!............&&.",
+".!!............&&.",
+"..&............&.."],
+cos_petani:[
+"..................",
+"..................",
+"...999999999999...",
+"..99999999999999..",
+".....77777777.....",
+".....77777777....."],
+cos_batik:[
+"..................",
+"..................",
+"..................",
+"....qqqqqqqqqq....",
+"....qqqqqqqqqq...."],
+cos_pelaut:[
+"..................",
+"..................",
+"..................",
+"....1111111111....",
+"...111111111111...",
+"....1111111111...."],
+cos_ninja:[
+"..................",
+"..................",
+"..................",
+"....0000000000....",
+"...000000000000...",
+"...000000000000...",
+"...000000000000...",
+"...00........00...",
+"...000000000000...",
+"...000000000000...",
+"....0000000000...."],
+cos_ksatria:[
+"..................",
+"..................",
+"..................",
+"....2222222222....",
+"....2222222222...."],
+cos_raja:[
+"..................",
+"..................",
+"....2..22..2......",
+"....2..22..2......",
+"....2222222222....",
+"....2222222222...."],
+pat_batik:[
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+".....AA..AA.......",
+"....A..AA..A......",
+"..................",
+".....AA..AA.......",
+"....A..AA..A......"],
+pat_pelaut:[
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"......!!!!!!......",
+"....qqqqqqqqqq....",
+"..................",
+"....qqqqqqqqqq....",
+"..................",
+"....qqqqqqqqqq...."],
+pat_ninja:[
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+".............rrr..",
+".............rrr..",
+".............rrr..",
+"....!!!!!!!!!!....",
+"....!!!!!!!!!!...."],
+pat_ksatria:[
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..333........333..",
+"..333........333..",
+"........22........",
+"........22........",
+"........22........",
+"........22........",
+"........22........"],
+pat_raja:[
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"........22........",
+".....2......2.....",
+"........22........",
+".....2......2.....",
+"........22........"],
+pat_petani:[
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..................",
+"..uu..........uu..",
+"..uu..........uu..",
+"..uu..........uu..",
+"..uu..........uu..",
+"..uu..........uu..",
+"..uu..........uu..",
+"..uu..........uu.."],
+/* ---- senjata (digambar terpisah di tangan) ---- */
+sword:[
+"..VVW.",
+"..VVW.",
+"..VVW.",
+"..VVW.",
+"..VVW.",
+"..VVW.",
+"..VVW.",
+".3333.",
+"..uu..",
+"..uu..",
+"..33.."],
+bow:[
+"....WW...",
+"..WW..1..",
+".W.....1.",
+"W.......1",
+"W.......1",
+"W.......1",
+".W.....1.",
+"..WW..1..",
+"....WW..."],
+staff:[
+"..WWW..",
+".WWWWW.",
+".WVWWW.",
+".WWWWW.",
+"..WWW..",
+"...u...",
+"...u...",
+"...u...",
+"...u...",
+"...u...",
+"...u...",
+"...u...",
+"...u...",
+"...u...",
+"...u..."],
+quiver:[
+".W2W..",
+".uuu..",
+".uuu..",
+".uuu..",
+".uuu..",
+".uuu..",
+".uuu..",
+"..u..."],
+/* ---- hewan pendamping ---- */
+cat0:[
+"................",
+".oo.......oo....",
+".oo.......oo....",
+".ooooooooooo....",
+"ooooooooooooo...",
+"oo0oooooo0ooo.o.",
+"ooooooooooooo.o.",
+".ooooooooooo.o..",
+"..o..o...o..o..."],
+cat1:[
+"...............",
+".oo.......oo...",
+".oo.......oo...",
+".ooooooooooo...",
+"ooooooooooooo..",
+"oo0oooooo0ooo..",
+"oooooooooooooo.",
+".oooooooooooo..",
+"..o..o...o..o.."],
+eagle0:[
+"....HHHH........",
+"...HeeeeeHH.....",
+"..Hee0eeeeeH....",
+".OOeeeeeeeeHH...",
+"...HHHHHHHHH....",
+"..H.......H....."],
+eagle1:[
+".................",
+"....HHHH.........",
+"...HeeeeeHH......",
+"..Hee0eeeeeH.H...",
+".OOeeeeeeeeHH.H..",
+"...HHHHHHHHHH....",
+"..H.......H......"],
+kura:[
+"................",
+"....ggggg.......",
+"..ggGGGGGgg..ll.",
+".gGGGGGGGGGg.ll.",
+".gGGgGGGgGGg....",
+"..ggGGGGGgg.....",
+"...g..g..g......"]
+});
+/* ---- monster: M/m warna utama, N/F warna kedua (dari data MONSTERS) ---- */
+Object.assign(PXS,{
+slime0:[
+"................",
+".....mmmmmm.....",
+"...mmmmmmmmmm...",
+"..mmMMMMMMMMmm..",
+"..mMMMMMMMMMMm..",
+"..MMMMMMMMMMMM..",
+"..MM0MMMMMM0MM..",
+"..MMMMMMMMMMMM..",
+".MMMMMMMMMMMMMM.",
+".MFFFFFFFFFFFFM.",
+"..FFFFFFFFFFFF.."],
+slime1:[
+"................",
+"................",
+"................",
+"....mmmmmmmm....",
+"..mmmmmmmmmmmm..",
+".mmMMMMMMMMMMmm.",
+".mMMMMMMMMMMMMm.",
+".MM0MMMMMMMM0MM.",
+".MMMMMMMMMMMMMM.",
+"MMFFFFFFFFFFFFMM",
+".FFFFFFFFFFFFFF."],
+jamur:[
+"....mmmmmmmm....",
+"..mmMMMMMMMMmm..",
+".mMM11MMMM11MMm.",
+".mMMMM11MMMMMMm.",
+"..mMMMMMMMMMMm..",
+"...FFFFFFFFFF...",
+".....eeeeee.....",
+".....e0ee0e.....",
+".....eeeeee.....",
+".....eefeee.....",
+".....eeeeee.....",
+"....eee..eee....",
+"....ee....ee...."],
+bat0:[
+"......................",
+".NN................NN.",
+".NNN..............NNN.",
+"..NNN............NNN..",
+"..FNNN..mmmmmm..NNNF..",
+"...FNNNmMMMMMMmNNNF...",
+"....NNmMMMMMMMMmNN....",
+"......MMMMMMMMMM......",
+"......MM0MM0MMMM......",
+"......MMMMMMMMMM......",
+".......FFFFFFF........"],
+bat1:[
+"......................",
+"......................",
+"......................",
+"......................",
+"...NNN..mmmmmm..NNN...",
+"....NNNmMMMMMMmNNN....",
+".....NNMMMMMMMMNN.....",
+"..NNN.MMMMMMMMMM.NNN..",
+"..FNNNMM0MM0MMMFNNF...",
+"...FNNMMMMMMMMNNF.....",
+"....FF.FFFFFF.FF......"],
+crab0:[
+"........................",
+"....NN............NN....",
+"...NMMMN........NMMMN...",
+"...MMMMM........MMMMM...",
+"....NNN..........NNN....",
+".....mmmmmmmmmmmmmm.....",
+"...mmMMMMMMMMMMMMMMmm...",
+"..mMMMMMMMMMMMMMMMMMMm..",
+"..MMMMMMMMMMMMMMMMMMMM..",
+"..MMMFFMMMMMMFFMMMMMM...",
+"...FF..FF..FF..FF..FF...",
+"...FF..FF..FF..FF..FF..."],
+crab1:[
+"........................",
+"....NN............NN....",
+"...NMMMN........NMMMN...",
+"...MMMMM........MMMMM...",
+"....NNN..........NNN....",
+".....mmmmmmmmmmmmmm.....",
+"...mmMMMMMMMMMMMMMMmm...",
+"..mMMMMMMMMMMMMMMMMMMm..",
+"..MMMMMMMMMMMMMMMMMMMM..",
+"..MMMFFMMMMMMFFMMMMMM...",
+"....FF..FF..FF..FF......",
+"....FF..FF..FF..FF......"],
+jelly0:[
+"....mmmmm.....",
+"..mmMMMMMmm...",
+".mMMMMMMMMMm..",
+".MMMMMMMMMMM..",
+".MM1MMMMM1MM..",
+".MMMMMMMMMMM..",
+"..FFFFFFFFFF..",
+"..N.N..N.N....",
+"..N.N..N.N....",
+"..N.N..N.N....",
+"...N..N..N....",
+"...N..N..N....",
+"..N....N..N..."],
+jelly1:[
+"....mmmmm.....",
+"..mmMMMMMmm...",
+".mMMMMMMMMMm..",
+".MMMMMMMMMMM..",
+".MM1MMMMM1MM..",
+".MMMMMMMMMMM..",
+"..FFFFFFFFFF..",
+"...N.N..N.N...",
+"...N.N..N.N...",
+"..N..N..N.N...",
+"..N..N....N...",
+".....N..N.....",
+"....N....N...."],
+wolf0:[
+"......................",
+"..........MM..MM......",
+".........MMMMMMMM.....",
+".........MM0MMMMMN....",
+"....mMMMMMMMMMMMNN....",
+"..mmMMMMMMMMMMMMM.....",
+"..mMMMMMMMMMMMM.......",
+"...MMMMMMMMMMM........",
+"...M..M..M..M.........",
+"...F..F..F..F........."],
+wolf1:[
+"......................",
+"..........MM..MM......",
+".........MMMMMMMM.....",
+".........MM0MMMMMN....",
+"....mMMMMMMMMMMMNN....",
+"..mmMMMMMMMMMMMMM.....",
+"..mMMMMMMMMMMMM.......",
+"...MMMMMMMMMMM........",
+"....M..M..M..M........",
+"....F..F..F..F........"],
+gob_i:[
+"..............",
+"....mmmmmm....",
+"..NNMMMMMMNN..",
+"..NMMMMMMMMN..",
+"...MM0MM0MM...",
+"...MMMMMMMM...",
+"....MMMMMM....",
+"..NNNNNNNNNN..",
+"..NMMMMMMMMN..",
+"..NMMMMMMMMN..",
+"..NNNMMMMNNN..",
+"....MMMMMM....",
+"....FF..FF....",
+"....MM..MM....",
+"....MM..MM....",
+"....MM..MM....",
+"....MM..MM....",
+"....MM..MM....",
+"....MM..MM....",
+"...bbb..bbb...",
+"...bbb..bbb..."],
+gob_w1:[
+"..............",
+"....mmmmmm....",
+"..NNMMMMMMNN..",
+"..NMMMMMMMMN..",
+"...MM0MM0MM...",
+"...MMMMMMMM...",
+"....MMMMMM....",
+"..NNNNNNNNNN..",
+"..NMMMMMMMMN..",
+"..NMMMMMMMMN..",
+"..NNNMMMMNNN..",
+"....MMMMMM....",
+"....FF..FF....",
+"....MM..MM....",
+"....MM..MM....",
+"....MM..MM....",
+"....MM..MM....",
+"....MM........",
+"....MM........",
+"...bbb........",
+"...bbb........"],
+gob_w2:[
+"..............",
+"....mmmmmm....",
+"..NNMMMMMMNN..",
+"..NMMMMMMMMN..",
+"...MM0MM0MM...",
+"...MMMMMMMM...",
+"....MMMMMM....",
+"..NNNNNNNNNN..",
+"..NMMMMMMMMN..",
+"..NMMMMMMMMN..",
+"..NNNMMMMNNN..",
+"....MMMMMM....",
+"....FF..FF....",
+"....MM..MM....",
+"....MM..MM....",
+"....MM..MM....",
+"....MM..MM....",
+"........MM....",
+"........MM....",
+"......bbb.....",
+"........bbb..."],
+skel_i:[
+"..............",
+"....EEEEEE....",
+"...EEEEEEEE...",
+"...EE0EE0EE...",
+"...EEEEEEEE...",
+"....EE00EE....",
+"....EEEEEE....",
+".....ffff.....",
+"...fEfEfEf....",
+"...fEfEfEf....",
+"...fEfEfEf....",
+"....ffffff....",
+"....E....E....",
+"....E....E....",
+"....E....E....",
+"....E....E....",
+"....E....E....",
+"....E....E....",
+"....E....E....",
+"...EE....EE...",
+"...EE....EE..."],
+skel_w1:[
+"..............",
+"....EEEEEE....",
+"...EEEEEEEE...",
+"...EE0EE0EE...",
+"...EEEEEEEE...",
+"....EE00EE....",
+"....EEEEEE....",
+".....ffff.....",
+"...fEfEfEf....",
+"...fEfEfEf....",
+"...fEfEfEf....",
+"....ffffff....",
+"....E....E....",
+"....E....E....",
+"....E....E....",
+"....E....E....",
+"....E....E....",
+"....E.........",
+"....E.........",
+"...EE.........",
+"...EE........."],
+skel_w2:[
+"..............",
+"....EEEEEE....",
+"...EEEEEEEE...",
+"...EE0EE0EE...",
+"...EEEEEEEE...",
+"....EE00EE....",
+"....EEEEEE....",
+".....ffff.....",
+"...fEfEfEf....",
+"...fEfEfEf....",
+"...fEfEfEf....",
+"....ffffff....",
+"....E....E....",
+"....E....E....",
+"....E....E....",
+"....E....E....",
+"....E....E....",
+".........E....",
+".........E....",
+".........EE...",
+".........EE..."],
+imp_i:[
+"..............",
+"...2......2...",
+"...2......2...",
+"....mmmmmm....",
+"...mMMMMMMm...",
+"...MM0MM0MM...",
+"...MMMMMMMM...",
+"....MMMMMM....",
+"..MMMMMMMMMM..",
+"..MMMMMMMMMM..",
+"..MMMMMMMMMM..",
+"....MMMMMM....",
+"....MM..MM....",
+"....MM..MM....",
+"....MM..MM....",
+"....MM..MM....",
+"....MM..MM....",
+"....MM..MM....",
+"....MM..MM....",
+"...bbb..bbb...",
+"...bbb..bbb...",
+"......NNN....."],
+imp_w1:[
+"..............",
+"...2......2...",
+"...2......2...",
+"....mmmmmm....",
+"...mMMMMMMm...",
+"...MM0MM0MM...",
+"...MMMMMMMM...",
+"....MMMMMM....",
+"..MMMMMMMMMM..",
+"..MMMMMMMMMM..",
+"..MMMMMMMMMM..",
+"....MMMMMM....",
+"....MM..MM....",
+"....MM..MM....",
+"....MM..MM....",
+"....MM..MM....",
+"....MM........",
+"....MM........",
+"....MM........",
+"...bbb........",
+"...bbb........",
+"......NNN....."],
+imp_w2:[
+"..............",
+"...2......2...",
+"...2......2...",
+"....mmmmmm....",
+"...mMMMMMMm...",
+"...MM0MM0MM...",
+"...MMMMMMMM...",
+"....MMMMMM....",
+"..MMMMMMMMMM..",
+"..MMMMMMMMMM..",
+"..MMMMMMMMMM..",
+"....MMMMMM....",
+"....MM..MM....",
+"....MM..MM....",
+"....MM..MM....",
+"....MM..MM....",
+"........MM....",
+"........MM....",
+"........MM....",
+"........bbb...",
+"........bbb...",
+"......NNN....."],
+dukun:[
+"..............",
+"....NNNNNN....",
+"...NNNNNNNN...",
+"...NNMMMMNN...",
+"...NM0MM0MN...",
+"...NMMMMMMN...",
+"....MMMMMM....",
+"..NNNNNNNNNN..",
+"..NNxxxxxxNN.x",
+"..NNxNNNNxNN.x",
+"..NNNNNNNNNN.x",
+"..NNxNNNNxNN.x",
+"..NNNNNNNNNN.x",
+"...NNNNNNNN..x",
+"...NNNxxNNN..x",
+"....NN..NN..xx",
+"....NN..NN....",
+"....NN..NN....",
+"....NN..NN....",
+"...bbb..bbb...",
+"...bbb..bbb..."],
+naga:[
+"................",
+"..NN........NN..",
+"..NNN......NNN..",
+"....mmmmmmmm....",
+"...mmmmmmmmmm...",
+"...MM0MMMM0MM...",
+"...MMMMMMMMMM...",
+"....MMMMMMMM....",
+"..MMMMMMMMMMMM..",
+"..MOOOOOOOOOOM..",
+"..MOOOOOOOOOOM..",
+"..MMMMMMMMMMMM..",
+"....MMMMMMMM....",
+"....MM....MM....",
+"....MM....MM....",
+"....MM....MM....",
+"....MM....MM....",
+"....MM....MM....",
+"....MM....MM....",
+"...bbb....bbb...",
+"...bbb....bbb...",
+"......NNNN......"],
+golem:[
+"................",
+"....MMMMMMMM....",
+"...MMMMMMMMMM...",
+"...MMxMMMMxMM...",
+"...MMMMMMMMMM...",
+"....MMMMMMMM....",
+".NNNMMMMMMMMNNN.",
+".NNNMMMMMMMMNNN.",
+".NNNMMNMMNMMNNN.",
+".NNNMMMMMMMMNNN.",
+"..NNMMMMMMMMNN..",
+"....MMMMMMMM....",
+"....MMMMMMMM....",
+"....MMMM..MMMM..",
+"....MMM....MMM..",
+"....MM......MM..",
+"....MM......MM..",
+"...bbb......bbb.",
+"...bbb......bbb."],
+boss:[
+"......O......O......O......",
+".....ooo....ooo....ooo.....",
+"....MMMMMMMMMMMMM..........",
+"....jjMMMMMMMMMjj..........",
+"....jjMMyMMMyMMjj..........",
+"....jjMMMMMMMMMjj..........",
+"....jjMMoooooMMjj..........",
+".....jjjMMMMMjjj...........",
+"NNjjMMMMMMMMMMMMMMMMMMMjjNN",
+"NNjjMMMMMMJJJJJJJMMMMMMjjNN",
+"NNjjMMMMMyJJJJJJJyMMMMMjjNN",
+"NNjjMMMMMMMMMMMMMMMMMMMjjNN",
+"NNjjMMMMMMOMMMMMOMMMMMMjjNN",
+".NNjjMMMMMMMMMMMMMMMMMjjNN.",
+".NNjjMMMMMjjjjjjjMMMMMjjNN.",
+"jjNN.MMMMMMMMMMMMMMMMM.NNjj",
+"....MMMMMMMMMMMMMMMMMMM....",
+"....MMMMMMMyOOOyMMMMMMM....",
+"....jjjjjjjjjjjjjjjjjjj....",
+"....MMMMMM.......MMMMMM....",
+"....MMMMM.........MMMMM....",
+"....jjjjj.........jjjjj....",
+"...NNNNNN.........NNNNNN...",
+"...NNNNNN.........NNNNNN..."],
+boss2:[
+"...................................",
+"...........................1...1...",
+"....NN....................11..11...",
+"...NNNN...................MMMMMMMM.",
+"..NNNNNNN................MMMMMMMMMM",
+"..NNNNNNNNN..............MMMMMxMMMM",
+"...NNNNNNNNN...........MMMMMMMMMMMM",
+"....NNNNNNNNN.MMMMMMMMMMMMMMMMMMMM.",
+".....NNNNNNN..1MMM1MMM1MMMMMMMMMMMM",
+"......FFFFF.MMMMMMMMMMMMMMMMMMMMM..",
+"..........MMMMMMMMMMMMMMMMMMMMMMM..",
+"........MMMMMMMMMMMMMMMMMMMMMMM....",
+"......MMMMMMMMMMMMMMMMMMMMMMM......",
+"....MMMMMMeeeeeeeeeeeeeeeee........",
+"...MMMMMMeeeeeeeeeeeeeeeeee........",
+"....MMMMMeeeeeeeeeeeeeeeee.........",
+"......MMMMMMMMMMMMMMMMMM...........",
+"............NNN.........NNN........",
+"............NNN.........NNN........",
+"............NNN.........NNN........",
+"...........1111........1111........"]
+});
+const _pxCache={};
+function pxRaster(name,ov){
+ const key=ov?name+'|'+JSON.stringify(ov):name;
+ if(key in _pxCache)return _pxCache[key];
+ const rows=PXS[name];if(!rows){_pxCache[key]=null;return null;}
+ const c=mkCanvas(rows[0].length,rows.length);if(!c){_pxCache[key]=null;return null;}
+ const g=c.getContext('2d');if(!g){_pxCache[key]=null;return null;}
+ for(let yy=0;yy<rows.length;yy++){const row=rows[yy];for(let xx=0;xx<row.length;xx++){const ch=row[xx];if(ch==='.')continue;g.fillStyle=(ov&&ov[ch])||PXPAL[ch]||'#f0f';g.fillRect(xx,yy,1,1);}}
+ try{c.__spr=name;}catch(e){}
+ _pxCache[key]=c;return c;}
+function pxImg(name,ov,color){
+ if(color){const rows=PXS[name];if(!rows)return null;const o={};const seen={};
+  for(const row of rows)for(const ch of row)if(ch!=='.'&&!seen[ch]){seen[ch]=1;o[ch]=color;}
+  return pxRaster(name,o);}
+ return pxRaster(name,ov);}
+function pxBlit(name,dx,dy,scale,ov,flip,alpha,color){
+ const img=pxImg(name,ov,color);if(!img)return false;
+ const rows=PXS[name];const sc=scale||PXU;const w=rows[0].length*sc,h=rows.length*sc;
+ dx=Math.round(dx);dy=Math.round(dy);
+ ctx.save();if(alpha!=null)ctx.globalAlpha=alpha;ctx.imageSmoothingEnabled=false;
+ if(flip){ctx.translate(dx+w,dy);ctx.scale(-1,1);ctx.drawImage(img,0,0,w,h);}
+ else ctx.drawImage(img,dx,dy,w,h);
+ ctx.restore();return true;}
+const ZONE_TILE_OV={
+ kota:{'4':'#79b657','5':'#679c49','6':'#8fc46e','7':'#d9b77c','8':'#c9a86a','9':'#e8dcc4'},
+ hutan:{'4':'#4e944f','5':'#3d7a3f','6':'#63b563','7':'#8a6f47','8':'#75592f','9':'#a3835a'},
+ gua:{'4':'#4a4e69','5':'#3a3e55','6':'#6c7089','7':'#6c6f8a','8':'#565a73','9':'#8f96b8'},
+ puncak:{'4':'#6e3b3b','5':'#54302a','6':'#8a5a47','7':'#8a5a47','8':'#75503c','9':'#a87a5c'},
+ pantai:{'4':'#e3cf8f','5':'#cbb26a','6':'#fff2df','7':'#c9b06a','8':'#b09452','9':'#e3cf8f'},
+ es:{'4':'#cfe3ee','5':'#a8c4d8','6':'#ffffff','7':'#a8c4d8','8':'#8fb0c9','9':'#dceef8'}};
+function tileFor(z,tx,ty){const zn=ZONES[z];
+ if(z==='pantai'&&ty>=zn.h-3)return ty>=zn.h-2?'tdeep':(hash2(tx*5+2,ty*9+1)<0.5?'twA':'twB');
+ if(z==='kota'){if(ty===11||ty===12||tx===14||tx===15||(tx>=13&&tx<=17&&ty>=8&&ty<=12))return 'tpA';}
+ else if(ty===pathRowOf(z))return 'tpA';
+ const hv=hash2(tx*3+1,ty*7+2);return hv<0.4?'tgA':hv<0.75?'tgB':'tgC';}
 const _layerCache={};
-function stampRect(g,tex,r){if(!tex)return;for(let y=r[1];y<r[1]+r[3];y+=96)for(let x=r[0];x<r[0]+r[2];x+=96){const dw=Math.min(96,r[0]+r[2]-x),dh=Math.min(96,r[1]+r[3]-y);g.drawImage(tex,0,0,dw,dh,x,y,dw,dh);}}
 function zoneLayer(z){
  if(z in _layerCache)return _layerCache[z];
  const zn=ZONES[z];const c=mkCanvas(zn.w*TILE,zn.h*TILE);if(!c){_layerCache[z]=null;return null;}
  const g=c.getContext('2d');if(!g){_layerCache[z]=null;return null;}
- const P=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(Math.round(x),Math.round(y),w,h);};
- // 1) tekstur tanah dicap berubin ke seluruh zona
- stampRect(g,groundPat(z),[0,0,zn.w*TILE,zn.h*TILE]);
- // 2) variasi nada + detail mikro per petak — deterministik, sama seperti v2.1.0
- const prRow=z==='kota'?-1:pathRowOf(z);
- const isPath=(tx,ty)=>z==='kota'?(ty===11||ty===12||tx===14||tx===15):ty===prRow;
- for(let ty=0;ty<zn.h;ty++)for(let tx=0;tx<zn.w;tx++){const h1=hash2(tx*3+1,ty*7+2),h2=hash2(tx*11+5,ty*13+3);const X=tx*TILE,Y=ty*TILE;
-  if(h1<0.34)P(X,Y,TILE,TILE,'rgba(0,0,0,0.05)');else if(h1>0.72)P(X,Y,TILE,TILE,'rgba(255,255,255,0.045)');
-  if(isPath(tx,ty))continue;
-  if(z==='pantai'&&ty>=zn.h-3)continue;
-  if(z==='kota'&&tx>=13&&tx<=17&&ty>=8&&ty<=12)continue; // sekitar air mancur tetap bersih
-  if(h2<0.30){const gc=z==='es'?'#ffffff':z==='gua'?'#6c7089':z==='puncak'?'#54302a':z==='pantai'?'#cbb26a':'#3d7a3f';
-   P(X+6+h2*40,Y+18,2,5,gc);P(X+10+h2*40,Y+16,2,7,gc);P(X+14+h2*40,Y+19,2,4,gc);
-  }else if(h2>0.86){const pc=z==='es'?'#ffffff':z==='pantai'?'#fff2df':'rgba(0,0,0,0.18)';
-   P(X+8+h2*30,Y+10+h1*14,3,2,pc);P(X+18+h2*20,Y+20+h1*8,2,2,pc);}}
- // 3) jalan bertekstur + tepi jalan lebih gelap
- const pathRects=z==='kota'?[[0,11*TILE,zn.w*TILE,TILE*2],[14*TILE,0,TILE*2,zn.h*TILE]]:[[0,prRow*TILE,zn.w*TILE,TILE]];
- for(const r of pathRects){stampRect(g,pathPat(z),r);g.strokeStyle='rgba(0,0,0,.16)';g.lineWidth=2;g.strokeRect(r[0]+1,r[1]+1,r[2]-2,r[3]-2);}
- // 4) laut pantai: tekstur air + perairan dalam lebih gelap (busa animasi tetap per frame di drawMap)
- if(z==='pantai'){const wy=(zn.h-3)*TILE;stampRect(g,waterPat(),[0,wy,zn.w*TILE,TILE*3]);P(0,wy+TILE,zn.w*TILE,TILE*2,'rgba(20,60,120,.22)');}
+ g.imageSmoothingEnabled=false;
+ g.fillStyle=zn.ground;g.fillRect(0,0,zn.w*TILE,zn.h*TILE);
+ const ov=ZONE_TILE_OV[z];
+ for(let ty=0;ty<zn.h;ty++)for(let tx=0;tx<zn.w;tx++){const nm=tileFor(z,tx,ty);const img=(nm==='twA'||nm==='twB'||nm==='tdeep')?pxRaster(nm):pxRaster(nm,ov);if(img)g.drawImage(img,tx*TILE,ty*TILE,TILE,TILE);}
+ g.fillStyle='rgba(0,0,0,0.16)';
+ const rects=z==='kota'?[[0,11*TILE,zn.w*TILE,2],[0,13*TILE-2,zn.w*TILE,2],[14*TILE,0,2,zn.h*TILE],[16*TILE-2,0,2,zn.h*TILE]]:[[0,pathRowOf(z)*TILE,zn.w*TILE,2],[0,(pathRowOf(z)+1)*TILE-2,zn.w*TILE,2]];
+ for(const r of rects)g.fillRect(r[0],r[1],r[2],r[3]);
  _layerCache[z]=c;return c;}
 /* ===== v2.1.1 HELPER 9-SLICE RESMI: satu fungsi, 9x drawImage dari sheet bingkai emas prosedural =====
    Sudut 16px UKURAN TETAP, sisi diregangkan satu sumbu, tengah dua sumbu — dipakai kotak dialog & panel dinamis. */
@@ -955,71 +2504,34 @@ function drawAvatar(cx,cy,half,t){ // foto profil: potret karakter sendiri (kela
  drawChar(0,0,S.cls,1,{walk:t*2,cos:S.costume,wepCol:CLASSES[S.cls].wepCol[S.wep]});
  ctx.restore();
  drawFrameBorder(cx,cy,half,S.frame,t);}
-function drawDecoTile(x,y,k,v,t){const X=x,Y=y; /* x,y SUDAH piksel layar dari pemanggil — v2.0.2: dulu dikali TILE sekali lagi di sini, jadi SEMUA dekor (pohon/kristal/palem/pinus) tergambar ribuan piksel di luar layar: tak terlihat, tapi tabrakannya tetap aktif = tabrakan hantu */
- /* v2.1.0: digambar ulang 3-nada + detail. JEJAK TABRAKAN TIDAK BERUBAH: batang pohon tetap x+14..19, dasar kristal x+10..22, batang palem/pinus x+14..18 (lihat SOLID_BOX) */
+function drawDecoTile(x,y,k,v,t){const X=x,Y=y;
+ /* v2.4.0: dekor = sprite piksel asli (peta piksel). JEJAK TABRAKAN TIDAK BERUBAH (SOLID_BOX sama). */
  const sway=Math.round(Math.sin(t*1.4+v*23)*1);
- if(k==='tree'){ // bayangan + akar + batang bergradasi (pangkal tetap x+14..19, y+20..30)
-  ctx.fillStyle='rgba(0,0,0,.18)';ctx.beginPath();ctx.ellipse(X+16,Y+30,13,3.5,0,0,7);ctx.fill();
-  px(X+11,Y+27,11,3,'#5e3a1a');px(X+13,Y+24,7,4,'#6e4520');
-  px(X+14,Y+20,5,10,'#7a4a21'); // inti batang PERSIS di jejak tabrakannya (x+14..19, y+20..30)
-  px(X+15,Y+13,3,7,'#7a4a21');px(X+14,Y+20,2,10,'#96602c');px(X+17,Y+21,2,9,'#5e3a1a');
-  px(X+15,Y+10,2,5,'#7a4a21');px(X+12,Y+12,3,3,'#6e4520'); // dahan
-  const cx=X+16+sway; // tajuk: massa inti di petak yang sama + 3 lapis nada + titik cahaya & buah
-  px(X+7,Y+8,18,14,'#2f7a3d');
-  px(cx-13,Y+6,26,12,'#256b33');px(cx-11,Y+2,22,10,'#2f7a3d');px(cx-8,Y-2,16,8,'#3f9e4d');px(cx-5,Y-5,10,5,'#57b563');
-  px(cx-9,Y+3,4,3,'#6fce7d');px(cx+3,Y+0,4,3,'#6fce7d');px(cx-2,Y+8,5,3,'#256b33');
-  if(v>0.45){px(cx-6,Y+6,3,3,'#e2543e');px(cx+5,Y+9,3,3,'#e2543e');px(cx+1,Y+3,3,3,'#ffb03a');} // buah
-  px(cx-11,Y+12,5,4,'#256b33');px(cx+7,Y+13,5,4,'#2f7a3d');}
- else if(k==='palm'){ // batang melengkung beruas (pangkal tetap x+14..18), pelepah menjuntai 2 nada + kelapa
-  ctx.fillStyle='rgba(0,0,0,.16)';ctx.beginPath();ctx.ellipse(X+16,Y+30,10,3,0,0,7);ctx.fill();
-  px(X+14,Y+24,4,6,'#7a5a34');px(X+14,Y+19,4,5,'#8a6a42');px(X+13,Y+14,4,5,'#7a5a34');px(X+12,Y+9,4,5,'#8a6a42');
-  px(X+14,Y+22,4,1,'#5e4526');px(X+14,Y+17,4,1,'#5e4526');px(X+13,Y+12,4,1,'#5e4526');
-  const cx=X+13+sway,cy=Y+8;
-  px(cx-14,cy+1,12,3,'#2f7a3d');px(cx-13,cy+4,9,3,'#256b33');px(cx+3,cy-1,13,3,'#3f9e4d');px(cx+5,cy+3,10,3,'#2f7a3d');
-  px(cx-4,cy-5,9,4,'#57b563');px(cx-2,cy+2,6,3,'#3f9e4d');px(cx-8,cy+6,7,2,'#2f7a3d');px(cx+6,cy+6,7,2,'#256b33');
-  px(cx-2,cy+3,4,4,'#a9743c');px(cx+3,cy+4,4,4,'#8a5a2a');px(cx+3,cy+4,2,2,'#c99a5b');}
- else if(k==='pine'){ // pinus 3 tingkat bertabur salju (batang tetap x+14..18, y+22..30)
-  ctx.fillStyle='rgba(20,40,60,.2)';ctx.beginPath();ctx.ellipse(X+16,Y+30,11,3,0,0,7);ctx.fill();
-  px(X+14,Y+22,4,8,'#6a4a2f');px(X+14,Y+22,2,8,'#84603c');
-  px(X+6,Y+15,20,8,'#23483a');px(X+8,Y+9,16,8,'#2c5a4a');px(X+11,Y+3,10,7,'#38705c');px(X+13,Y-1,6,5,'#448a70');
-  px(X+8,Y+15,16,2,'#eef7fa');px(X+10,Y+9,12,2,'#eef7fa');px(X+12,Y+3,8,2,'#ffffff');px(X+14,Y-1,4,2,'#ffffff');
-  px(X+7,Y+20,3,3,'#1d3a2f');px(X+21,Y+19,3,3,'#1d3a2f');}
- else if(k==='flower'){ // rumpun bunga bertangkai + rumput (kota)
-  px(X+6,Y+24,3,6,'#3f7a45');px(X+15,Y+26,3,5,'#3f7a45');px(X+23,Y+23,3,6,'#35703d');
-  const c1=v>0.5?'#ff8fb3':'#ffe066',c2=v>0.66?'#fff':'#7ad0ff';
-  const fl=(fx,fy,c)=>{px(fx-1,fy-4,2,4,'#3f7a45');px(fx-3,fy-7,2,2,c);px(fx+1,fy-7,2,2,c);px(fx-1,fy-8,2,2,c);px(fx-3,fy-5,2,2,c);px(fx+1,fy-5,2,2,c);px(fx-1,fy-6,2,2,'#fff7d6');};
-  fl(X+8,Y+26,c1);fl(X+17,Y+28,c2);fl(X+25,Y+25,v>0.5?'#7ad0ff':'#ff8fb3');
-  px(X+11,Y+29,2,2,'#6fce7d');px(X+20,Y+30,2,2,'#57b563');}
- else if(k==='shell'){ // kerang berlekuk + bintang laut
-  px(X+9,Y+19,11,6,'#e8b294');px(X+10,Y+16,9,4,'#ffd9c4');px(X+12,Y+14,5,3,'#fff2df');
-  px(X+11,Y+18,2,5,'#d89a78');px(X+14,Y+17,2,6,'#d89a78');px(X+17,Y+18,2,5,'#d89a78');
-  if(v>0.4){px(X+23,Y+21,3,3,'#ffb03a');px(X+22,Y+20,5,1,'#ffb03a');px(X+24,Y+19,1,5,'#ffb03a');}
-  px(X+24,Y+8,3,3,'#fff2df');px(X+5,Y+10,2,2,'#e8c39a');}
- else if(k==='snow'){ // gundukan salju berbayang biru + kilau
-  px(X+6,Y+23,20,5,'#dceef8');px(X+9,Y+20,14,4,'#eef7fa');px(X+12,Y+18,8,3,'#ffffff');
-  px(X+8,Y+26,16,2,'#bcd8ea');const sp=Math.sin(t*2+v*31)>0.6;if(sp)px(X+15,Y+19,2,2,'#ffffff');}
- else if(k==='crystal'){ // kristal berfaset + cahaya memancar (dasar tetap x+10..22)
-  ctx.fillStyle='rgba(122,208,255,'+(0.1+0.04*Math.sin(t*2.4+v*19))+')';ctx.beginPath();ctx.arc(X+16,Y+16,17,0,7);ctx.fill();
-  px(X+9,Y+22,14,4,'#3a6a9a'); // dasar batu
-  px(X+10,Y+8,5,16,'#7ad0ff');px(X+10,Y+8,2,16,'#d8f6ff');px(X+13,Y+10,2,14,'#3e9fd8');px(X+11,Y+5,3,4,'#b8ecff');
-  px(X+17,Y+13,4,11,'#4fc3e8');px(X+17,Y+13,2,11,'#aee6ff');px(X+18,Y+10,2,4,'#7ad0ff');
-  px(X+14,Y+18,3,6,'#b8ecff');px(X+14,Y+18,1,6,'#e8fbff');
-  if(Math.sin(t*3+v*41)>0.75)px(X+12,Y+6,2,2,'#ffffff');}
- else if(k==='lava'){ // batu retak berpijar, pijar berkedip pelan
-  px(X+5,Y+21,18,6,'#2c2121');px(X+8,Y+18,12,4,'#3a2a2a');px(X+11,Y+16,6,3,'#453232');
-  const fl=0.65+0.35*Math.sin(t*3.2+v*47);
-  ctx.fillStyle='rgba(255,90,42,'+fl+')';ctx.fillRect(X+9,Y+23,10,2);ctx.fillRect(X+13,Y+20,3,3);
-  ctx.fillStyle='rgba(255,176,58,'+fl+')';ctx.fillRect(X+11,Y+23,5,1);
-  if(v>0.6)px(X+21,Y+7,3,3,'#ffb03a');px(X+7,Y+26,4,2,'#1d1515');}}
+ if(k==='tree'){pxBlit('shadow',X+3,Y+27);
+  pxBlit('treeBase',X,Y);
+  pxBlit('treeTop',X-2+sway,Y-10);
+  if(v>0.45)pxBlit('treeFruit',X-2+sway,Y-10);}
+ else if(k==='palm'){pxBlit('shadow',X+3,Y+27);
+  pxBlit('palmBase',X,Y);
+  pxBlit('palmTop',X-4+sway,Y-6);}
+ else if(k==='pine'){pxBlit('shadow',X+3,Y+27);
+  pxBlit('pine',X,Y-4);
+  if(Math.sin(t*2+v*31)>0.6)pxBlit('spark',X+10,Y+2);}
+ else if(k==='flower'){pxBlit(v>0.5?'flowerB':'flowerA',X,Y);}
+ else if(k==='shell'){pxBlit('shell',X,Y);if(v>0.4)pxBlit('shellStar',X,Y);}
+ else if(k==='snow'){pxBlit('snow',X,Y);if(Math.sin(t*2+v*31)>0.6)pxBlit('spark',X+13,Y);}
+ else if(k==='crystal'){pxBlit('crysGlow',X-2,Y-2,null,null,false,0.3+0.12*Math.sin(t*2.4+v*19));
+  pxBlit('crystal',X,Y);
+  if(Math.sin(t*3+v*41)>0.75)pxBlit('spark',X+6,Y-2);}
+ else if(k==='lava'){pxBlit(Math.sin(t*3.2+v*47)>0?'lava1':'lava0',X,Y);
+  if(v>0.6)pxBlit('spark',X+16,Y+2);}}
 function drawMap(t){const zn=ZONES[G.zone];
- /* v2.1.1: lapisan tanah utuh zona sudah dilukis SEKALI oleh zoneLayer() — di sini cukup SATU drawImage
-    untuk potongan yang terlihat kamera. createPattern v2.1.0 dibuang total (rusak di WebView Android).
+ /* v2.4.0: lapisan tanah utuh zona dilukis SEKALI oleh zoneLayer() dari ubin piksel asli —
+    di sini cukup SATU drawImage untuk potongan yang terlihat kamera.
     Bentuk jalan/pantai PERSIS seperti dulu (tabrakan tidak berubah); dekor/rumah/portal tetap per frame. */
  const layer=zoneLayer(G.zone);
  const x0=Math.max(0,Math.floor(G.camX/TILE)-1),x1=Math.min(zn.w-1,x0+16),y0=Math.max(0,Math.floor(G.camY/TILE)-1),y1=Math.min(zn.h-1,y0+22);
  /* v2.3.1 FIX PITA BAWAH: semua zona hanya 24-26 tile (768-832px) — LEBIH PENDEK dari H adaptif (s/d 980).
-    drawImage dengan rect sumber melebihi tinggi lapisan akan TERPOTONG proporsional oleh spec canvas,
-    sehingga pita bawah viewport tidak pernah dicat (sisa gambar dialog membekas / hitam). Karena itu:
     (1) isi seluruh viewport dengan warna tanah zona lebih dulu, (2) gambar lapisan dengan sumber terpotong aman. */
  px(0,0,W,H,zn.ground);
  if(layer){const sw=Math.min(W,zn.w*TILE-G.camX),sh=Math.min(H,zn.h*TILE-G.camY);if(sw>0&&sh>0)ctx.drawImage(layer,G.camX,G.camY,sw,sh,0,0,sw,sh);}
@@ -1034,161 +2546,77 @@ function drawMap(t){const zn=ZONES[G.zone];
   ctx.fillStyle='rgba(255,255,255,.75)';ctx.fillRect(-G.camX,wy+Math.sin(t*2)*2,zn.w*TILE,3);
   ctx.fillStyle='rgba(255,255,255,.4)';for(let i=0;i<zn.w;i+=2){const fx=i*TILE+((i*37)%20)-G.camX;ctx.fillRect(fx,wy+8+Math.sin(t*2.6+i)*2,9,2);}}
  for(const d of DECO[G.zone]){if(d.x<x0||d.x>x1||d.y<y0||d.y>y1)continue;drawDecoTile(d.x*TILE-G.camX,d.y*TILE-G.camY,d.k,d.v,t);} /* gambar = data DECO persis, tanpa pengecualian khusus (v2.0.2) */
- if(G.zone==='kota'){ // rumah + air mancur — v2.1.0 digambar ulang; dinding tetap X..X+64, Y+14..Y+60 (samakan isSolidPx)
+ if(G.zone==='kota'){ // rumah + air mancur — sprite piksel; dinding tetap X..X+64, Y+14..Y+60 (samakan isSolidPx)
   HOUSES.forEach((hs,hi)=>{const X=hs.x*TILE-G.camX,Y=hs.y*TILE-G.camY;
-   ctx.fillStyle='rgba(0,0,0,.18)';ctx.beginPath();ctx.ellipse(X+32,Y+62,40,6,0,0,7);ctx.fill();
-   px(X,Y+14,64,46,'#e8dcc4');px(X,Y+14,64,5,'#f4ecd8');px(X+58,Y+14,6,46,'#cdbb96'); // dinding + cahaya kiri + bayangan kanan
-   px(X,Y+30,64,2,'#d8c8a6');px(X,Y+44,64,2,'#d8c8a6'); // garis papan
-   px(X-2,Y+12,5,48,'#8a6a42');px(X+61,Y+12,5,48,'#8a6a42'); // tiang sudut
-   px(X-2,Y+56,68,6,'#9a958a');px(X-2,Y+56,68,2,'#b5b0a2'); // fondasi batu
-   px(X-6,Y+2,76,15,'#a8432f');px(X-6,Y+2,76,4,'#c05a40');px(X-6,Y+13,76,4,'#7e3222'); // atap genteng berlapis
-   px(X-2,Y+8,68,2,'rgba(0,0,0,.18)');px(X+4,Y-3,56,6,'#8a3a2c');px(X+28,Y-8,9,7,'#6e5546'); // bubungan + cerobong
-   if(Math.sin(t*1.3+hi*2)>0.55)px(X+29,Y-14,5,5,'rgba(255,255,255,.5)'); // asap cerobong
-   px(X+26,Y+34,13,26,'#7a4a21');px(X+26,Y+34,13,3,'#96602c');px(X+28,Y+36,9,10,'#8a5a2c');px(X+36,Y+47,2,3,'#ffd94d');px(X+24,Y+59,17,3,'#b5b0a2'); // pintu + gagang + undakan
-   if(hi%2===0){px(X+22,Y+30,21,4,'#c22e2e');px(X+22,Y+30,5,4,'#e8e4d8');px(X+27,Y+30,5,4,'#c22e2e');px(X+32,Y+30,5,4,'#e8e4d8');px(X+37,Y+30,6,4,'#c22e2e');} // kanopi garis di atas pintu (varian)
-   const wg='#ffe9a8';px(X+6,Y+24,11,11,'#6e4520');px(X+7,Y+25,9,9,wg);px(X+11,Y+25,1,9,'#6e4520');px(X+7,Y+29,9,1,'#6e4520'); // jendela bercahaya + bingkai silang
-   px(X+47,Y+24,11,11,'#6e4520');px(X+48,Y+25,9,9,wg);px(X+52,Y+25,1,9,'#6e4520');px(X+48,Y+29,9,1,'#6e4520');
-   px(X+44,Y+52,7,8,'#b0503c');px(X+45,Y+50,5,3,'#57b563');px(X+46,Y+48,3,3,'#ff8fb3');}); // pot bunga di sisi rumah
-  const FX=15*TILE-G.camX,FY=10*TILE-G.camY; // air mancur: bak batu bergradasi + air beranimasi (pusat & radius sama: tabrakan r=27)
-  ctx.fillStyle='#767b89';ctx.beginPath();ctx.arc(FX,FY,26,0,7);ctx.fill();
-  ctx.fillStyle='#9aa0ae';ctx.beginPath();ctx.arc(FX,FY,24,0,7);ctx.fill();
-  ctx.fillStyle='#8a8f9e';ctx.beginPath();ctx.arc(FX,FY,21,0,7);ctx.fill();
-  ctx.fillStyle='#57a8e8';ctx.beginPath();ctx.arc(FX,FY,19,0,7);ctx.fill();
-  ctx.fillStyle='#7cc4ff';ctx.beginPath();ctx.arc(FX,FY,13+Math.sin(t*2.2)*1.2,0,7);ctx.fill();
-  px(FX-3,FY-8,6,10,'#9aa0ae');px(FX-3,FY-8,2,10,'#c2c8d2');ctx.fillStyle='#bfe8ff';ctx.beginPath();ctx.arc(FX,FY-11,4,0,7);ctx.fill();
-  ctx.strokeStyle='rgba(191,232,255,.75)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(FX,FY-2,10+Math.sin(t*3)*1.5,0.4,2.4);ctx.stroke();ctx.beginPath();ctx.arc(FX,FY-2,15+Math.cos(t*2.6)*1.5,3.4,5.6);ctx.stroke();
-  if(Math.sin(t*4)>0.7)px(FX+8,FY-6,2,2,'#ffffff');}
- // portal + papan petunjuk arah — v2.1.0: tiang batu + pusaran bercahaya + papan kayu bergradasi
+   pxBlit('shadow',X+6,Y+56,4);
+   pxBlit(hi%2===0?'houseB':'houseA',X-6,Y-6);
+   if(Math.sin(t*1.3+hi*2)>0.55)pxBlit('smoke',X+48,Y-16);});
+  const FX=15*TILE-G.camX,FY=10*TILE-G.camY; // air mancur: sprite bak elips + pancuran 2 frame (pusat & radius tabrakan r=27 sama)
+  pxBlit(Math.floor(t*2.2)%2?'fount1':'fount0',FX-26,FY-21);
+  if(Math.sin(t*4)>0.7)pxBlit('spark',FX+8,FY-14);}
+ // portal + papan petunjuk arah — sprite piksel: tiang batu + cincin pusaran 2 frame + papan kayu (label tetap teks)
  for(const p of PORTALS){if(p.zone!==G.zone)continue;const X=p.x*TILE+16-G.camX,Y=p.y*TILE+16-G.camY;
-  ctx.fillStyle='rgba(192,122,255,'+(0.12+0.05*Math.sin(t*4))+')';ctx.beginPath();ctx.arc(X,Y,20,0,7);ctx.fill();
-  ctx.strokeStyle='#c07aff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(X,Y,15+Math.sin(t*4)*2,0,7);ctx.stroke();
-  ctx.strokeStyle='rgba(230,204,255,.8)';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(X,Y,9+Math.cos(t*5)*1.5,0,7);ctx.stroke();
-  px(X-2,Y-8,4,16,'#e6ccff');px(X-15,Y+12,6,10,'#8a8f9e');px(X-14,Y+12,2,10,'#aab0bc');px(X+9,Y+12,6,10,'#8a8f9e');px(X+10,Y+12,2,10,'#aab0bc');
-  px(X-2,Y+8,4,12,'#7a4a21');rr(X-42,Y-40,84,17,4,'#8a6a42');rr(X-42,Y-40,84,5,4,'#a37f52');rr(X-42,Y-26,84,3,2,'#6e4f30');txt(p.label,X,Y-31,9.5,'#fff7e6','center',true);}
-}
+  pxBlit(Math.sin(t*4)>0?'portal1':'portal0',X-24,Y-27,null,null,false,1);
+  txt(p.label,X,Y-22,9.5,'#fff7e6','center',true);}}
 /* Karakter manusia BERBENTUK (bukan kotak): kepala+rambut/topi per kelas, badan, lengan, kaki beranimasi */
 function drawChar(x,y,cls,face,opts){x=Math.floor(x);y=Math.floor(y);opts=opts||{};const c=CLASSES[cls]||CLASSES.pendekar;
+ /* v2.4.0: karakter = sprite peta piksel asli. Jangkar sama seperti dulu: sepatu di y+12..15, kepala di atas. */
  const wk=opts.walk||0,moving=!!opts.moving,sw=moving?Math.sin(wk):0;
  const bob=moving?Math.abs(Math.cos(wk))*1.5:Math.sin(wk*0.6)*0.5;
- const Y=y-bob,skin=opts.skin||'#f2c79b',skinD=shade(typeof skin==='string'&&skin[0]==='#'?skin:'#f2c79b',0.84),armCol=opts.armCol||(opts.cos&&opts.cos!=='petualang'?(COSTUMES.find(q=>q.id===opts.cos)||{}).col:null)||c.col;
- const armL=shade(armCol,1.2),armD=shade(armCol,0.68);
- const hat=opts.hat||(cls==='pendekar'?'band':cls==='pemanah'?'hood':cls==='penyihir'?'wizard':'none');
- ctx.fillStyle='rgba(0,0,0,.22)';ctx.beginPath();ctx.ellipse(x,y+14,11,4,0,0,7);ctx.fill();
- if(opts.cos==='raja'){px(x-12,Y-9,4,21,'#a01f1f');px(x-10,Y-9,2,21,'#c22e2e');px(x+8,Y-9,4,21,'#7e1818');px(x+8,Y+9,4,3,'#e8b93b');} // jubah raja bergradasi + lis emas
- const robe=cls==='penyihir'&&!opts.npc;
- // kaki: ayunan langkah dua frame (geometri sama persis — sepatu tetap y+12..15, acuan kotak tabrakan kaki)
- const hL=10-Math.max(0,sw)*3.5,hR=10-Math.max(0,-sw)*3.5;
- if(!robe){px(x-6,Y+14-hL,5,hL,'#3a3f4a');px(x+1,Y+14-hR,5,hR,'#2f333d');px(x-6,Y+14-hL,2,hL,'#4a5060');px(x-7,Y+12,6,3,'#2a2118');px(x+1,Y+12,6,3,'#241c14');px(x-7,Y+12,6,1,'#4a3826');px(x+1,Y+12,6,1,'#4a3826');}
- else{px(x-5,Y+11,4,4,'#2a2118');px(x+2,Y+11,4,4,'#241c14');}
- // badan 3-nada: cahaya kiri, warna dasar, bayangan kanan (meruncing di pinggang; jubah melebar ke bawah)
- if(robe){px(x-7,Y-11,14,9,armCol);px(x-7,Y-11,3,9,armL);px(x+4,Y-11,3,9,armD);px(x-8,Y-2,16,8,armCol);px(x-8,Y-2,3,8,armL);px(x+5,Y-2,3,8,armD);px(x-9,Y+6,18,6,armD);px(x-9,Y+6,18,2,armCol);px(x-9,Y+6,3,2,armL);px(x-2,Y+1,4,2,'#e8b93b');px(x-5,Y-6,2,2,'#ffe066');px(x+4,Y+3,2,2,'#ffe066');}
- else{px(x-7,Y-11,14,12,armCol);px(x-7,Y-11,3,12,armL);px(x+4,Y-11,3,12,armD);px(x-7,Y-11,14,2,'rgba(255,255,255,.16)');px(x-7,Y+8,14,2,armD);px(x-7,Y-1,14,3,'#5a3a1f');px(x-2,Y-1,4,3,'#e8b93b');px(x-1,Y-0.5,2,1,'#fff2b0');}
- if(opts.cos&&opts.cos!=='petualang')drawCosPattern(x,Y,opts.cos,robe);
- // tabung panah di punggung pemanah (di sisi lengan belakang)
- if(cls==='pemanah'&&!opts.npc){const qx=x-face*10;px(qx-2,Y-12,5,13,'#8a5a2a');px(qx-2,Y-12,5,2,'#a9743c');px(qx-1,Y-16,2,4,'#c0c8d0');px(qx+1,Y-15,2,3,'#e8b93b');}
- // lengan belakang (berayun berlawanan kaki) — nada lebih gelap agar terasa di belakang
- const bArmY=Y-9+sw*2;px(x-face*9-2,bArmY,4,9,armD);px(x-face*9-2,bArmY+8,4,3,skinD);
- // kepala: wajah bergradasi + mata berkilau + mulut + pipi (NPC perempuan)
- px(x-6,Y-23,12,11,skin);px(x-6,Y-23,12,3,shade(typeof skin==='string'&&skin[0]==='#'?skin:'#f2c79b',1.06));px(x+3,Y-20,3,8,skinD);px(x-6,Y-13,12,1,skinD);
- px(x-4,Y-19,2,3,'#222');px(x+2,Y-19,2,3,'#222');px(x-4,Y-19,1,1,'#fff');px(x+2,Y-19,1,1,'#fff');px(x-1,Y-15,2,1,'#c47a5a');px(x-1,Y-13.5,3,1,'#b06a4a');
- if(opts.bun){px(x-6,Y-16,2,2,'rgba(255,130,130,.45)');px(x+4,Y-16,2,2,'rgba(255,130,130,.45)');}
- // rambut / topi khas kelas (kostum menggantikan topi kelas)
- if(opts.cos&&opts.cos!=='petualang')drawCosHead(x,Y,opts.cos,face);
- else if(hat==='band'){const hr=opts.hair||'#3a2a1a';px(x-6,Y-27,12,3,hr);px(x-6,Y-27,12,1,shade(hr,1.35));px(x-7,Y-24,14,4,'#c22e2e');px(x-7,Y-24,14,1,'#e2543e');px(x-7,Y-21,14,1,'#8f1d1d');const fl=Math.round(Math.sin(wk*1.7)*1);px(x-face*10,Y-20,3,7+fl,'#a01f1f');px(x-face*10,Y-20,3,2,'#c22e2e');}
- else if(hat==='hood'){const hc=opts.hoodCol||'#2e7a46';px(x-8,Y-26,16,5,shade(hc,1.15));px(x-8,Y-22,3,10,hc);px(x+5,Y-22,3,10,shade(hc,0.75));px(x-6,Y-27,12,3,shade(hc,1.3));px(x-8,Y-26,16,1,'rgba(255,255,255,.25)');px(x+5,Y-22,3,3,shade(hc,0.6));}
- else if(hat==='wizard'){const hc=opts.hatCol||'#5a3a8a';px(x-9,Y-23,18,3,shade(hc,0.8));px(x-9,Y-23,18,1,shade(hc,1.25));px(x-6,Y-29,12,6,hc);px(x-6,Y-29,3,6,shade(hc,1.22));px(x+3,Y-29,3,6,shade(hc,0.72));px(x-4,Y-34,9,5,hc);px(x-2,Y-38,6,4,shade(hc,0.9));px(x-6,Y-26,12,2,'#e8b93b');px(x+1,Y-31,2,2,'#ffe066');px(x-3,Y-36,2,2,'#ffe066');}
- else{const hr=opts.hair||'#4a3220';px(x-6,Y-26,12,4,hr);px(x-6,Y-26,12,1,shade(hr,1.4));px(x-6,Y-23,2,3,hr);px(x+4,Y-23,2,3,shade(hr,0.8));if(opts.bun){px(x-2,Y-30,5,4,hr);px(x-2,Y-30,5,1,shade(hr,1.4));px(x-1,Y-27,3,1,'#e2543e');}}
- // lengan depan + senjata (NPC warga tidak membawa senjata)
- const wc=opts.wepCol||c.wepCol[0];ctx.save();ctx.translate(x+face*8,Y-6);ctx.scale(face,1);
- px(-2,-3,4,9,armCol);px(-2,-3,2,9,armL);px(-2,5,4,3,skin);
- if(opts.npc){/* tangan kosong */}
- else if(cls==='pendekar'){ctx.translate(1,6);ctx.rotate(opts.slash?-1.15:0.55);px(-1,-3,3,7,'#7a4a21');px(-3,-4,7,2,'#e8b93b');px(-2,-19,5,16,wc);px(-2,-19,2,16,'rgba(255,255,255,.55)');px(2,-19,1,16,shade(wc,0.7));px(-1,-22,3,3,wc);px(-1,-22,1,3,'rgba(255,255,255,.6)');}
- else if(cls==='pemanah'){ctx.translate(2,2);ctx.strokeStyle=shade(wc,0.75);ctx.lineWidth=3;ctx.beginPath();ctx.arc(4,0,11,-1.25,1.25);ctx.stroke();ctx.strokeStyle=wc;ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(4,0,11,-1.25,1.25);ctx.stroke();ctx.strokeStyle='#eee';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(4+Math.cos(-1.25)*11,Math.sin(-1.25)*11);ctx.lineTo(4+Math.cos(1.25)*11,Math.sin(1.25)*11);ctx.stroke();px(2,-1,9,1,'#a9743c');px(10,-1,3,2,'#c0c8d0');}
- else if(cls==='penyihir'){ctx.translate(1,4);px(-1,-16,3,22,'#7a4a21');px(-1,-16,1,22,'#a9743c');ctx.fillStyle='rgba(255,255,255,.18)';ctx.beginPath();ctx.arc(0,-19,8,0,7);ctx.fill();ctx.fillStyle=wc;ctx.beginPath();ctx.arc(0,-19,5,0,7);ctx.fill();ctx.fillStyle='rgba(255,255,255,.9)';ctx.beginPath();ctx.arc(-1,-20,2,0,7);ctx.fill();}
- else{px(-1,-2,3,10,'#999');}
- ctx.restore();}
+ const Y=y-bob,cos=opts.cos||'petualang';
+ const bodyCol=opts.armCol||(cos!=='petualang'?(COSTUMES.find(q=>q.id===cos)||{}).col:null)||c.col;
+ const wep=opts.wepCol||c.wepCol[0],skin=opts.skin||'#f2c79b',hair=opts.hair||'#4a3220';
+ const ov={'C':bodyCol,'c':shade(bodyCol,1.22),'D':shade(bodyCol,0.68),'W':wep,'w':shade(wep,0.66),'V':'#ffffff','s':skin,'S':shade(skin,0.8),'h':hair,'H':shade(hair,0.62)};
+ const base=opts.npc?'vil':(cos!=='petualang'&&cls!=='penyihir'?'vil':cls);
+ const frame=moving?(sw>=0?'w1':'w2'):'i';
+ const nm=base+'_'+frame,flip=face<0;
+ pxBlit('shadow',x-13,y+11);
+ if(cos==='raja'&&!opts.npc)pxBlit('cape',x-18,Y-33,null,ov,flip);
+ if(cls==='pemanah'&&!opts.npc)pxBlit('quiver',x-face*14-6,Y-16,null,ov,flip);
+ pxBlit(nm,x-18,Y-33,null,ov,flip);
+ if(cos!=='petualang'&&!opts.npc&&PXS['pat_'+cos])pxBlit('pat_'+cos,x-18,Y-33,null,ov,flip);
+ if(opts.bun)pxBlit('bun',x-18,Y-33,null,ov,flip);
+ if(cos!=='petualang'&&!opts.npc&&PXS['cos_'+cos])pxBlit('cos_'+cos,x-18,Y-33,null,ov,flip);
+ else if(!opts.npc&&opts.hat==='tani')pxBlit('cos_petani',x-18,Y-33,null,ov,flip);
+ if(opts.flash)pxBlit(nm,x-18,Y-33,null,null,flip,Math.min(1,opts.flash*6),'#ffffff');
+ if(!opts.npc){ // senjata per kelas di tangan depan (transformasi sama seperti dulu)
+  ctx.save();ctx.translate(x+face*8,Y-6);ctx.scale(face,1);ctx.imageSmoothingEnabled=false;
+  if(cls==='pendekar'){const img=pxImg('sword',ov);ctx.translate(1,6);ctx.rotate(opts.slash?-1.15:0.55);if(img)ctx.drawImage(img,-3,-19,12,22);}
+  else if(cls==='pemanah'){const img=pxImg('bow',ov);ctx.translate(2,2);if(img)ctx.drawImage(img,-5,-13,18,26);}
+  else if(cls==='penyihir'){const img=pxImg('staff',ov);ctx.translate(1,4);if(img)ctx.drawImage(img,-6,-24,14,30);
+   if(opts.slash){ctx.globalAlpha=0.7;px(-4,-26,8,8,'#b388ff');ctx.globalAlpha=1;}}
+  ctx.restore();}}
 function drawPetSprite(x,y,id,ph){const def=PETS.find(p=>p.id===id);if(!def)return;const bob=Math.sin(ph*2)*1;
- ctx.fillStyle='rgba(0,0,0,.2)';ctx.beginPath();ctx.ellipse(x,y+8,9,3,0,0,7);ctx.fill();
- if(id==='kucing'){const wag=Math.sin(ph*3)*3;px(x+7,y-4+bob,3,8,'#d97f26');px(x+8,y-8+bob+wag*0.3,3,4,'#e8892f');px(x+8,y-8+bob+wag*0.3,3,1,'#ffb35c');
-  px(x-8,y-3+bob,16,8,'#f59e42');px(x-8,y-3+bob,16,2,'#ffb35c');px(x-8,y+3+bob,16,2,'#d97f26');px(x-3,y-3+bob,2,8,'#d97f26');px(x+3,y-3+bob,2,8,'#d97f26'); // belang oren
-  px(x-13,y-7+bob,9,8,'#f59e42');px(x-13,y-7+bob,9,2,'#ffb35c');px(x-13,y-11+bob,3,4,'#f59e42');px(x-6,y-11+bob,3,4,'#f59e42');px(x-12,y-11+bob,1,2,'#c25a3a');px(x-7,y-11+bob,1,2,'#c25a3a');
-  px(x-11,y-4+bob,2,2,'#222');px(x-11,y-4+bob,1,1,'#fff');px(x-6,y-1+bob,2,1,'#c25a3a');px(x-9,y+0+bob,4,1,'#ffe9c9');px(x-7,y+4+bob,3,4,'#e8892f');px(x+3,y+4+bob,3,4,'#e8892f');}
- else if(id==='elang'){const f=Math.sin(ph*4)*3;px(x-11,y-6+bob-f,9,4,'#7a5a34');px(x-11,y-6+bob-f,9,1,'#9a7a52');px(x+3,y-6+bob+f,9,4,'#7a5a34');px(x+3,y-6+bob+f,9,1,'#9a7a52');px(x-9,y-3+bob-f,6,2,'#5e4526');px(x+4,y-3+bob+f,6,2,'#5e4526');
-  px(x-6,y-4+bob,13,7,'#9a7a52');px(x-6,y-4+bob,13,2,'#b08d5e');px(x-6,y+1+bob,13,2,'#7a5a34');px(x-9,y-7+bob,7,6,'#c9b18a');px(x-9,y-7+bob,7,2,'#e2d0a8');px(x-13,y-5+bob,4,2,'#ffb03a');px(x-13,y-4+bob,4,1,'#e8892f');px(x-8,y-5+bob,2,2,'#222');px(x-8,y-5+bob,1,1,'#fff');px(x+6,y-1+bob,5,4,'#7a5a34');}
- else{px(x-9,y-2+bob,18,8,'#4a9e6a');px(x-7,y-4+bob,14,4,'#5cb87e');px(x-7,y-4+bob,14,1,'#7ed09a'); // cangkang bergradasi + pola
-  px(x-4,y-3+bob,4,3,'#3a7a50');px(x+2,y-4+bob,4,3,'#3a7a50');px(x-1,y-1+bob,3,2,'#3a7a50');px(x+5,y-2+bob,3,2,'#3a7a50');
-  px(x+8,y-3+bob,6,5,'#7ac74f');px(x+8,y-3+bob,6,1,'#9ae07f');px(x+11,y-2+bob,2,2,'#222');px(x+11,y-2+bob,1,1,'#fff');px(x-7,y+5+bob,4,3,'#3a7a50');px(x+4,y+5+bob,4,3,'#3a7a50');}}
+ /* v2.4.0: hewan pendamping = sprite peta piksel 2 frame. */
+ if(id==='kucing'){pxBlit('shadow',x-13,y+5);pxBlit(Math.floor(ph*2)%2?'cat1':'cat0',x-15,y-11+bob);}
+ else if(id==='elang'){pxBlit(Math.floor(ph*2.5)%2?'eagle1':'eagle0',x-16,y-9+bob);}
+ else{pxBlit('shadow',x-13,y+5);pxBlit('kura',x-15,y-6+bob);}}
 /* Monster BERBENTUK khas tiap jenis */
 function drawMonster(m,t){const b=MONSTERS[m.type];const x=Math.floor(m.x-G.camX+(m.lungeT>0?Math.cos(m.ang||0)*5:0)),y=Math.floor(m.y-G.camY+(m.lungeT>0?Math.sin(m.ang||0)*5:0));
- const ph=m.ph,bob=Math.sin(ph)*1.5;const big=m.type==='boss'?2.1:m.type==='boss2'?2.25:(m.type==='yeti'||m.type==='golem')?1.3:1;const s=big;
- ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(x,y+13*s,12*s,4*s,0,0,7);ctx.fill();
- const flash=m.flash>0;const c1=flash?'#ffffff':b.col,c2=flash?'#ffffff':b.col2;
- const frozen=m.stunT>0;
- if(b.shape==='slime'){const sq=Math.sin(ph*1.6)*1.6;const cL=shade(c1,1.18),cD=shade(c1,0.72); // v2.1.0: tubuh jeli 3-nada + gelembung dalam + kilau
-  px(x-13*s,y+1,26*s,9*s-sq,cD);px(x-11*s,y-5+sq*0.4,22*s,8*s,c1);px(x-7*s,y-10+sq*0.4,14*s,6*s,cL);px(x-11*s,y+1,22*s,2,c1);
-  px(x-8*s,y-7,5,3,'rgba(255,255,255,.6)');px(x+5*s,y-1,3,3,'rgba(255,255,255,.28)');px(x-2*s,y+4,2,2,'rgba(255,255,255,.3)');
-  px(x-5*s,y-3,3,4,'#1d2b1d');px(x+3*s,y-3,3,4,'#1d2b1d');px(x-5*s,y-3,1,1,'#fff');px(x+3*s,y-3,1,1,'#fff');px(x-1,y+2,3,2,'#2f7a3d');}
- else if(b.shape==='jamur'){const cL=shade(c1,1.2),cD=shade(c1,0.7); // batang bergradasi + topi 3-nada berbintik
-  px(x-3*s,y+1,6*s,10*s,'#e8dcc4');px(x-3*s,y+1,2*s,10*s,'#f7efdb');px(x+1*s,y+4,2*s,7*s,'#cbb894');
-  px(x-13*s,y-8+bob,26*s,9*s,cD);px(x-11*s,y-10+bob,22*s,8*s,c1);px(x-9*s,y-13+bob,18*s,6*s,cL);
-  px(x-6*s,y-7+bob,4,3,'#fff');px(x+4*s,y-9+bob,4,3,'#fff');px(x+1*s,y-12+bob,3,3,'#fff');px(x-11*s,y-9+bob,3,2,'rgba(255,255,255,.7)');
-  px(x-4*s,y+1,2,3,'#7a2c4a');px(x+3*s,y+1,2,3,'#7a2c4a');px(x-4*s,y+0,8,1,'rgba(0,0,0,.15)');}
- else if(b.shape==='bat'){const f=Math.sin(ph*3.2)*5;const cD=shade(c2,0.72); // sayap membran berlapis + badan berbulu 2-nada
-  px(x-17*s,y-12+bob-f,11*s,5*s,c2);px(x-17*s,y-8+bob-f,7*s,4*s,cD);px(x-15*s,y-11+bob-f,2,6,cD);px(x+6*s,y-12+bob-f,11*s,5*s,c2);px(x+10*s,y-8+bob-f,7*s,4*s,cD);px(x+14*s,y-11+bob-f,2,6,cD);
-  px(x-6*s,y-7+bob,12*s,11*s,c1);px(x-6*s,y-7+bob,12*s,3,shade(c1,1.18));px(x-6*s,y+2+bob,12*s,2,shade(c1,0.75));
-  px(x-5*s,y-11+bob,3,4,c2);px(x+2*s,y-11+bob,3,4,c2);px(x-4*s,y-11+bob,1,2,'#ffb3c8');px(x+3*s,y-11+bob,1,2,'#ffb3c8');
-  px(x-3*s,y-4+bob,2,3,'#ff5a5a');px(x+2*s,y-4+bob,2,3,'#ff5a5a');px(x-3*s,y-4+bob,1,1,'#fff');px(x+2*s,y-4+bob,1,1,'#fff');px(x-2*s,y+1+bob,2,2,'#fff');px(x+1*s,y+1+bob,2,2,'#fff');}
- else if(b.shape==='crab'){const cL=shade(c1,1.16),cD=shade(c2,0.8); // cangkang beruas + capit bergradasi
-  px(x-16*s,y-2,32*s,11*s,c1);px(x-16*s,y+6,32*s,3,cD);px(x-12*s,y-6,24*s,5*s,cL);px(x-12*s,y-6,24*s,2,shade(c1,1.3));px(x-8*s,y-2,2,9,cD);px(x+6*s,y-2,2,9,cD);
-  px(x-3*s,y-11,2,5,c2);px(x+2*s,y-11,2,5,c2);px(x-4*s,y-13,3,3,'#222');px(x+2*s,y-13,3,3,'#222');px(x-4*s,y-13,1,1,'#fff');px(x+2*s,y-13,1,1,'#fff');
-  const cw=Math.sin(ph*2)*2;px(x-23*s,y-8+cw,9*s,7*s,c2);px(x-23*s,y-12+cw,5*s,5*s,c1);px(x-23*s,y-12+cw,5*s,2,cL);px(x+14*s,y-8-cw,9*s,7*s,c2);px(x+18*s,y-12-cw,5*s,5*s,c1);px(x+18*s,y-12-cw,5*s,2,cL);
-  px(x-14*s,y+8,6,3,cD);px(x-5*s,y+9,6,3,cD);px(x+8*s,y+8,6,3,cD);}
- else if(b.shape==='jelly'){const pu=Math.sin(ph*2)*1.5;const cL=shade(c1,1.25); // kubah tembus cahaya berlapis + organ bercahaya + tentakel bergradasi
-  px(x-11*s,y-12+bob,22*s,10*s,c1);px(x-8*s,y-15+bob,16*s,5*s,cL);px(x-11*s,y-4+bob,22*s,2,shade(c1,0.8));
-  px(x-4*s,y-13+bob,6,4,'rgba(255,255,255,.65)');px(x+2*s,y-9+bob,3,3,'rgba(255,120,200,.5)');px(x-6*s,y-8+bob,2,2,'rgba(255,255,255,.5)');
-  for(let i=0;i<4;i++){const tx=x-8*s+i*5*s,wv=Math.sin(ph*3+i)*2;px(tx,y-2+bob,2.5,6+((i%2)*2),c2);px(tx+wv,y+4+bob,2.5,5,shade(c2,0.75));}
-  px(x-4*s,y-8+bob,2.5,3,'#123');px(x+3*s,y-8+bob,2.5,3,'#123');}
- else if(b.shape==='wolf'){const lp=Math.sin(ph*2.4)*2.5;const cL=shade(c1,1.1),cD=shade(c2,0.85); // bulu 3-nada + moncong & telinga lebih tegas
-  px(x-13*s,y-4+bob,24*s,9*s,c1);px(x-13*s,y-4+bob,24*s,3,cL);px(x-13*s,y+3+bob,24*s,2,cD);px(x-6*s,y-1+bob,3,4,cD);px(x+3*s,y-2+bob,3,5,cD);
-  px(x+9*s,y-9+bob,11*s,8*s,c1);px(x+9*s,y-9+bob,11*s,2,cL);px(x+17*s,y-5+bob,5*s,3*s,c2);px(x+20*s,y-4+bob,2,2,'#1d2733');
-  px(x+10*s,y-12+bob,3,4,c2);px(x+15*s,y-12+bob,3,4,c2);px(x+11*s,y-11+bob,1,2,'#e8b93b');px(x+13*s,y-6+bob,2,2,'#ffb03a');px(x+13*s,y-6+bob,1,1,'#fff');px(x+19*s,y-3+bob,2,1,'#123');
-  px(x-17*s,y-8+bob+Math.sin(ph*2.4)*2,5*s,3*s,c2);px(x-17*s,y-8+bob+Math.sin(ph*2.4)*2,5*s,1,cL);
-  px(x-10*s,y+4+bob,3.5,7-Math.max(0,lp),c2);px(x-3*s,y+4+bob,3.5,7-Math.max(0,-lp),cD);px(x+4*s,y+4+bob,3.5,7-Math.max(0,-lp),c2);px(x+9*s,y+4+bob,3.5,7-Math.max(0,lp),cD);}
- else if(b.shape==='boss2'){const f=Math.sin(ph*1.4)*4;const cL=shade(c1,1.22),cD=shade(c2,0.75); // NAGA ES PURBA: sayap membran, sisik berlapis, tanduk es
-  px(x-34*s,y-16+bob-f,20*s,8*s,c2);px(x-30*s,y-22+bob-f,13*s,7*s,cD);px(x-32*s,y-15+bob-f,16*s,2,'rgba(191,232,255,.5)');px(x+15*s,y-16+bob-f,20*s,8*s,c2);px(x+18*s,y-22+bob-f,13*s,7*s,cD);px(x+17*s,y-15+bob-f,16*s,2,'rgba(191,232,255,.5)');
-  px(x-20*s,y-2+bob,38*s,17*s,c1);px(x-20*s,y-2+bob,38*s,4,cL);px(x-20*s,y+11+bob,38*s,4,cD);
-  px(x-16*s,y+2+bob,30*s,10*s,'#bfe8ff');px(x-16*s,y+2+bob,30*s,2,'#e8fbff');for(let i=0;i<4;i++)px(x-14*s+i*8*s,y+3+bob,1,8,'rgba(31,74,122,.35)'); // ruas perut
-  px(x-24*s,y+4+bob,7*s,5*s,c2);px(x-29*s,y+7+bob,6*s,4*s,cD);
-  for(let i=0;i<4;i++){px(x-14*s+i*9*s,y-8+bob,4,7,'#dff4ff');px(x-14*s+i*9*s,y-8+bob,4,2,'#ffffff');}
-  px(x+14*s,y-12+bob,10*s,14*s,c1);px(x+14*s,y-12+bob,3,14,cL);px(x+20*s,y-20+bob,13*s,10*s,c1);px(x+20*s,y-20+bob,13*s,3,cL);px(x+29*s,y-15+bob,6*s,4*s,'#bfe8ff');px(x+21*s,y-25+bob,3,6,'#dff4ff');px(x+27*s,y-24+bob,3,5,'#dff4ff');px(x+21*s,y-25+bob,1,6,'#ffffff');px(x+27*s,y-24+bob,1,5,'#ffffff');
-  px(x+23*s,y-16+bob,3,3,'#0af0ff');px(x+23*s,y-16+bob,1,1,'#fff');px(x+30*s,y-11+bob,2,3,'#fff');px(x+25*s,y-11+bob,2,3,'#fff');
-  px(x-12*s,y+13+bob,5,8,c2);px(x+6*s,y+13+bob,5,8,c2);px(x-12*s,y+19+bob,5,2,cD);px(x+6*s,y+19+bob,5,2,cD);}
- else if(b.shape==='boss'){const fl=Math.sin(ph*3)>0?'#ffb03a':'#ff7a3c';const cL=shade(c1,1.18),cD=shade(c2,0.78); // RAJA GOLEM LAVA: batu bergradasi + retakan lava berkedip + mahkota batu
-  px(x-19*s,y-4+bob,38*s,26*s,c1);px(x-19*s,y-4+bob,38*s,6,cL);px(x-19*s,y+16+bob,38*s,6,cD);px(x-10*s,y+4+bob,3,12,fl);px(x+4*s,y+8+bob,3,9,fl);px(x-3*s,y+14+bob,8,3,fl);px(x+9*s,y+2+bob,6,2,fl);px(x-16*s,y+10+bob,5,2,fl);
-  px(x-26*s,y-2+bob,9*s,20*s,c2);px(x+17*s,y-2+bob,9*s,20*s,cD);px(x-27*s,y+16+bob,11*s,7*s,c2);px(x+16*s,y+16+bob,11*s,7*s,cD);px(x-26*s,y-2+bob,3,20,cL);
-  px(x-11*s,y-19+bob,22*s,16*s,c2);px(x-11*s,y-19+bob,22*s,4,c1);px(x-7*s,y-11+bob,4,4,'#ffe066');px(x+3*s,y-11+bob,4,4,'#ffe066');px(x-7*s,y-11+bob,1,1,'#fff');px(x+3*s,y-11+bob,1,1,'#fff');px(x-4*s,y-5+bob,9,2,'#2b1212');
-  px(x-10*s,y-25+bob,5,7,c1);px(x-2*s,y-27+bob,5,9,fl);px(x+6*s,y-24+bob,5,6,c1);px(x-10*s,y-25+bob,5,2,cL);px(x+6*s,y-24+bob,5,2,cL);
-  px(x-13*s,y+20+bob,9*s,6*s,c2);px(x+4*s,y+20+bob,9*s,6*s,cD);}
- else{ // humanoid: goblin / skeleton / golem / imp / dukun es — v2.1.0: 3-nada + detail per jenis
-  const lp=Math.sin(ph*2.2)*2;const cL=shade(c1,1.18),cD=shade(c2,0.74);
-  px(x-5*s,y+3,4,9*s-Math.max(0,lp),'#3a3f4a');px(x+1*s,y+3,4,9*s-Math.max(0,-lp),'#2f333d');
-  if(b.shape==='golem'){px(x-13*s,y-10+bob,5,15*s,c2);px(x+8*s,y-10+bob,5,15*s,cD);px(x-13*s,y-10+bob,2,15*s,c1);}
-  else if(m.type==='dukun'){px(x-8*s,y-9+bob,16*s,15*s,c2);px(x-8*s,y-9+bob,3,15,shade(c2,1.25));px(x+5*s,y-9+bob,3,15,cD);px(x-8*s,y+3+bob,16*s,3,'#dff4ff');px(x-2*s,y-4+bob,2,2,'#dff4ff');px(x+3*s,y+0+bob,2,2,'#bfe8ff');}
-  else{px(x-8*s,y-10+bob,16*s,13*s,c1);px(x-8*s,y-10+bob,3,13,cL);px(x+5*s,y-10+bob,3,13,cD);}
-  if(b.shape==='golem'){px(x-10*s,y-11+bob,20*s,15*s,c1);px(x-10*s,y-11+bob,20*s,3,cL);px(x-6*s,y+0+bob,3,7,'#5c677d');px(x+3*s,y+5+bob,6,3,'#5c677d');px(x-2*s,y-6+bob,7,2,'#5c677d');px(x+6*s,y-2+bob,2,5,'#454f61');}
-  if(b.shape==='naga'){px(x-11*s,y-8+bob,4,3,cD);px(x+7*s,y-6+bob,4,3,cD);px(x-13*s,y-13+bob,7,6,c2);px(x-13*s,y-13+bob,7,2,c1);} // sayap kecil salamander di belakang kepala
-  px(x-7*s,y-22+bob,14*s,12*s,b.shape==='skeleton'?'#e8e4d8':c2);
-  if(b.shape==='skeleton'){px(x-7*s,y-22+bob,14*s,3,'#f7f3e8');px(x+3*s,y-14+bob,4,4,'#cfc9ba');}
-  else if(b.shape!=='golem'){px(x-7*s,y-22+bob,3,12,shade(c2,1.22));px(x+4*s,y-22+bob,3,12,cD);}
-  if(b.shape==='goblin'){px(x-13*s,y-19+bob,6,3,c2);px(x+7*s,y-19+bob,6,3,cD);px(x-13*s,y-19+bob,6,1,cL);px(x-1,y-13+bob,3,4,c2);px(x-5*s,y-14+bob,10,2,shade(c2,1.2));px(x-8*s,y+1+bob,16*s,2,'#6e4520');} // telinga panjang + cawat kulit
-  if(b.shape==='skeleton'){px(x-4*s,y-17+bob,3,4,'#222');px(x+2*s,y-17+bob,3,4,'#222');px(x-1,y-13+bob,2,2,'#222');px(x-4*s,y-9+bob,9,2,'#222');
-   px(x-6*s,y-6+bob,12*s,2,'#9a958a');px(x-6*s,y-2+bob,12*s,2,'#9a958a');px(x-6*s,y-6+bob,2,6,'#b5b0a2');}
-  else{px(x-4*s,y-16+bob,3,3,m.type==='dukun'?'#0af0ff':'#ffe066');px(x+2*s,y-16+bob,3,3,m.type==='dukun'?'#0af0ff':'#ffe066');px(x-4*s,y-16+bob,1,1,'#fff');px(x+2*s,y-16+bob,1,1,'#fff');}
-  if(b.shape==='imp'&&m.type!=='dukun'){px(x-6*s,y-25+bob,3,5,'#ffd94d');px(x+3*s,y-25+bob,3,5,'#e8b93b');px(x+8*s,y+2+bob,5,2,c2);px(x+11*s,y+0+bob,2,3,cD);}
-  if(b.shape==='naga'){px(x+6*s,y-20+bob,8,4,c1);px(x+6*s,y-20+bob,8,1,cL);px(x+11*s,y-17+bob,2,2,'#ffb03a');px(x-13*s,y-18+bob,6,3,c2);}
-  if(m.type==='dukun'){px(x+10*s,y-20+bob,3,20,'#5a4020');px(x+10*s,y-20+bob,1,20,'#7a5a34');ctx.fillStyle='rgba(122,208,255,.25)';ctx.beginPath();ctx.arc(x+11*s,y-22+bob,7,0,7);ctx.fill();ctx.fillStyle='#7ad0ff';ctx.beginPath();ctx.arc(x+11*s,y-22+bob,4,0,7);ctx.fill();ctx.fillStyle='#e8fbff';ctx.beginPath();ctx.arc(x+10*s,y-23+bob,1.6,0,7);ctx.fill();}
-  if(b.shape==='golem'){px(x-12*s,y-23+bob,6,5,c2);px(x+6*s,y-23+bob,6,5,cD);px(x-12*s,y-23+bob,6,2,c1);px(x-4*s,y-17+bob,3,3,'#7ad0ff');px(x+2*s,y-17+bob,3,3,'#7ad0ff');}}
- if(frozen){ctx.fillStyle='rgba(122,208,255,.35)';ctx.fillRect(x-16*s,y-26*s,32*s,42*s);}
+ /* v2.4.0: monster = sprite peta piksel asli per jenis. Skala/ Jangkar mengikuti rentang gambar lama. */
+ const ph=m.ph||0,bob=Math.sin(ph)*1.5;const big=m.type==='boss'?2.1:m.type==='boss2'?2.25:(m.type==='yeti'||m.type==='golem')?1.3:1;const s=big;
+ let nm,bot; // bot = tepi bawah sprite relatif ke y (sebelum skala grid)
+ switch(b.shape){
+  case 'slime':nm=Math.floor(ph*1.6)%2?'slime1':'slime0';bot=10;break;
+  case 'jamur':nm='jamur';bot=11;break;
+  case 'bat':nm=Math.floor(ph*3.2)%2?'bat1':'bat0';bot=4;break;
+  case 'crab':nm=Math.floor(ph*2)%2?'crab1':'crab0';bot=12;break;
+  case 'jelly':nm=Math.floor(ph*2)%2?'jelly1':'jelly0';bot=9;break;
+  case 'wolf':nm=Math.floor(ph*2.4)%2?'wolf1':'wolf0';bot=11;break;
+  case 'boss':nm='boss';bot=26;break;
+  case 'boss2':nm='boss2';bot=21;break;
+  case 'goblin':nm=Math.sin(ph*2.2)>=0?'gob_w1':'gob_w2';bot=12;break;
+  case 'skeleton':nm=Math.sin(ph*2.2)>=0?'skel_w1':'skel_w2';bot=12;break;
+  case 'golem':nm='golem';bot=12;break;
+  case 'imp':nm=m.type==='dukun'?'dukun':(Math.sin(ph*2.2)>=0?'imp_w1':'imp_w2');bot=12;break;
+  case 'naga':nm='naga';bot=12;break;
+  default:nm='slime0';bot=10;}
+ const rows=PXS[nm];const gw=rows[0].length,gh=rows.length;
+ const ov={'M':b.col,'m':shade(b.col,1.25),'N':b.col2,'F':shade(b.col2,0.66)};
+ pxBlit('shadow',x-13*s,y+13*s-3,2*s);
+ pxBlit(nm,x-gw*s,y+bot*s-gh*2*s+bob,2*s,ov,m.face<0);
+ if(m.flash>0)pxBlit(nm,x-gw*s,y+bot*s-gh*2*s+bob,2*s,null,m.face<0,Math.min(1,m.flash*5),'#ffffff');
+ if(m.stunT>0){ctx.fillStyle='rgba(122,208,255,.35)';ctx.fillRect(x-16*s,y-26*s,32*s,42*s);}
  if(m.hp<m.maxhp)bar(x-16*s,y-34*s-(m.type==='boss'||m.type==='boss2'?12:0),32*s,4,m.hp/m.maxhp,'#ff5a5a');
  if(m.type!=='boss'&&m.type!=='boss2'&&!m.noName){const mly=y-38*s;txt('Lv'+m.lv+' '+b.n,x,mly<104?y+32*s:mly,9,'rgba(255,255,255,.85)','center');} // label monster juga tidak masuk zona HUD
  // ikon efek status aktif
@@ -1254,10 +2682,10 @@ function drawWorld(t){ctx.save();if(G.shake>0)ctx.translate(rnd(-G.shake,G.shake
  // proyektil
  for(const p of G.projs){const x=p.x-G.camX,y=p.y-G.camY;
   if(p.kind==='arrow'){px(x-4,y-1,8,2,'#ffe9a8');px(x+3,y-2,3,1,'#c0c8d0');px(x-6,y-1,3,1,'rgba(255,233,168,.5)');}
-  else if(p.kind==='sting'){ctx.fillStyle='rgba(122,208,255,.3)';ctx.beginPath();ctx.arc(x,y,7,0,7);ctx.fill();ctx.fillStyle='#7ad0ff';ctx.beginPath();ctx.arc(x,y,4,0,7);ctx.fill();px(x-1,y+3,2,4,'#3e7fe2');}
-  else if(p.kind==='frost'){ctx.fillStyle='rgba(191,232,255,.3)';ctx.beginPath();ctx.arc(x,y,7.5,0,7);ctx.fill();ctx.fillStyle='#bfe8ff';ctx.beginPath();ctx.arc(x,y,4.5,0,7);ctx.fill();px(x-1,y-1,2,2,'#fff');}
+  else if(p.kind==='sting'){pxBlit('orb',x-7,y-7,2,{'M':'#7ad0ff','m':'#dff4ff','N':'#2e6da8','F':'#2e6da8'});}
+  else if(p.kind==='frost'){pxBlit('orb',x-7,y-7,2,{'M':'#dff4ff','m':'#ffffff','N':'#7ad0ff','F':'#7ad0ff'});}
   else if(p.kind==='peck')px(x-3,y-1,6,2,'#ffb03a');
-  else{ctx.fillStyle='rgba(192,122,255,.28)';ctx.beginPath();ctx.arc(x,y,8.5,0,7);ctx.fill();ctx.fillStyle='#c07aff';ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fill();ctx.fillStyle='#e6ccff';ctx.beginPath();ctx.arc(x,y,2.5,0,7);ctx.fill();}}
+  else{pxBlit('orb',x-7,y-7,2,{'M':'#c07aff','m':'#e6ccff','N':'#5e35b1','F':'#5e35b1'});}}
  // pemain
  const slash=G.slashT>0;const movingP=Math.hypot(G.joy.dx,G.joy.dy)>0.15||G.keys['a']||G.keys['d']||G.keys['w']||G.keys['s']||G.keys['arrowleft']||G.keys['arrowright']||G.keys['arrowup']||G.keys['arrowdown'];
  drawChar(G.x-G.camX,G.y-G.camY,S.cls,G.face,{walk:G.walkPh||0,moving:!!movingP,slash,cos:S.costume,wepCol:CLASSES[S.cls].wepCol[S.wep],armCol:S.costume!=='petualang'?undefined:(ARMORS[S.arm][0]==='Baju Kain'?CLASSES[S.cls].col:['#c9cfd6','#8a94a6','#a8742c','#e8b93b','#ffd94d'][S.arm])});
@@ -1419,7 +2847,7 @@ function drawLobby(t){const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0
  txt('🎮 '+(S.lang==='en'?'Controls':'Kontrol'),256,606,11,'#9fb6d8','center');buttons.push({x:196,y:592,w:120,h:28,act:'controls',st:uiCur});
  txt(L('sfx')+': '+(S.sfx?L('on'):L('off')),362,606,11,'#9fb6d8','center');buttons.push({x:322,y:592,w:84,h:28,act:'sfx',st:uiCur});
  if(newConfirmT>0){rr(30,548,360,30,9,'rgba(160,30,30,.9)');txt(S.lang==='en'?'⚠ Tap again = old progress DELETED!':'⚠ Ketuk sekali lagi = progres lama HAPUS!',210,563,12,'#fff','center',true);}
- txt('v2.3.1 • Nusa Creative Network',210,628,11,'#7d90b0','center');}
+ txt('v2.4.0 • Nusa Creative Network',210,628,11,'#7d90b0','center');}
 function drawClass(){menuBg();txt(L('choose'),210,54,25,'#ffd94d','center',true);
  const keys=Object.keys(CLASSES);keys.forEach((k,i)=>{const x=24+i*128,y=92;const sel=selClass===k;rr(x,y,116,232,12,sel?'#2c4a7a':'#232c48');if(sel){ctx.strokeStyle='#ffd94d';ctx.lineWidth=3;ctx.strokeRect(x,y,116,232);}
   drawChar(x+58,y+66,k,1,{walk:0,wepCol:CLASSES[k].wepCol[1]});txt(CLASSES[k].icon+' '+(S.lang==='en'?CLASSES[k].ne:CLASSES[k].n),x+58,y+112,14.5,'#fff','center',true);
@@ -2189,21 +3617,6 @@ function skillMult(i){const sk=SKILLS[S.cls][i];return sk.mult*(1+0.12*((S.skill
 function upgradeSkill(i){const sk=SKILLS[S.cls][i];if(!sk||!skillUnlocked(i))return false;if((S.skillLv[i]||1)>=5)return false;
  if(S.skillPts<1||S.gold<skillCost(i))return false;S.gold-=skillCost(i);S.skillPts--;S.skillLv[i]++;sfx('level');toast('Skill "'+sk.n+'" naik ke Lv'+S.skillLv[i]+'!');saveGame();return true;}
 /* Kepala & pola kostum (digambar di atas siluet karakter) */
-function drawCosHead(x,Y,cos,face){
- if(cos==='petani'){px(x-11,Y-24,22,3,'#d9b77c');px(x-6,Y-28,12,4,'#e3cf8f');px(x-6,Y-24,12,2,'#c9a86a');}
- else if(cos==='batik'){px(x-7,Y-25,14,4,'#2c4a8a');px(x-3,Y-24,3,2,'#7ad0ff');px(x-face*10,Y-21,3,6,'#2c4a8a');}
- else if(cos==='pelaut'){px(x-7,Y-26,14,4,'#f5f8fa');px(x-7,Y-23,14,2,'#f5f8fa');px(x-7,Y-26,14,1,'#3e7fe2');}
- else if(cos==='ninja'){px(x-8,Y-26,16,5,'#232838');px(x-8,Y-22,3,8,'#232838');px(x+5,Y-22,3,8,'#232838');px(x-6,Y-16,12,4,'#232838');}
- else if(cos==='ksatria'){px(x-7,Y-25,14,3,'#e8b93b');px(x-1,Y-25,3,3,'#e23b3b');}
- else if(cos==='raja'){px(x-7,Y-25,14,3,'#e8b93b');px(x-6,Y-29,3,4,'#e8b93b');px(x-1,Y-30,3,5,'#e8b93b');px(x+4,Y-29,3,4,'#e8b93b');px(x-1,Y-25,2,2,'#7ad0ff');}}
-function drawCosPattern(x,Y,cos,robe){
- const top=robe?Y-11:Y-11,bot=robe?Y+10:Y+1;
- if(cos==='batik'){for(let r2=0;r2<3;r2++)for(let c2=0;c2<3;c2++){px(x-5+c2*5,Y-8+r2*6,3,2,'#7ad0ff');px(x-3+c2*5,Y-6+r2*6,2,1,'#dceeff');}}
- else if(cos==='pelaut'){for(let r2=0;r2<3;r2++)px(x-7,Y-8+r2*5,14,2,'#3e7fe2');px(x-3,Y-12,6,4,'#c22e2e');}
- else if(cos==='ninja'){px(x-7,Y-2,14,3,'#c22e2e');px(x+3,Y-9,3,8,'#3a4152');}
- else if(cos==='ksatria'){px(x-1,Y-11,2,12,'#e8b93b');px(x-9,Y-11,4,5,'#c9a227');px(x+5,Y-11,4,5,'#c9a227');}
- else if(cos==='raja'){px(x-1,Y-11,2,12,'#ffd94d');px(x-6,Y-6,3,3,'#ffd94d');px(x+3,Y-6,3,3,'#ffd94d');}
- else if(cos==='petani'){px(x-6,Y-10,3,12,'#a9743c');px(x+3,Y-10,3,4,'#a9743c');}}
 
 /* ---------------- 10. LAYAR BUILD, SKILL & KOSTUM ---------------- */
 function drawBuild(){menuBg();txt('🧩 '+(S.lang==='en'?'ITEM BUILDS':'BUILD PERLENGKAPAN'),210,44,20,'#ffd94d','center',true);
@@ -2255,163 +3668,10 @@ try{if(typeof window!=='undefined')window.__NQ={get S(){return S},set S(v){S=v},
  defSave,normalizeSave,xpNeed,dmgCalc,monStat,botZoneForLevel,pMaxHp,pMaxMp,pAtk,pDef,exportCode,importCode,
  acceptQuest,claimQuest,questState,questProg,checkQuestProgress,buyWeapon,buyArmor,buyAccessory,buyPet,buyPotion,usePotion,
  newSession,makeBots,updatePlay,playerAttack,enterZone,spawnMonster,makeMonster,QUESTS,BOT_DEFS,CHAT_LINES,CLASSES,SKILLS,WEAPONS,ARMORS,ZONES,PORTALS,MONSTERS,POTIONS,PETS,ACCESSORIES,ACHS,
- gainXP,startGame,skillUnlocked,useSkill,applyFx,hitMonster,hurtPlayer,isSolidPx,SOLID,SOLID_RECTS,HOUSES,hitBox,boxFree,nearFree,freePos,drawWorld,drawMap,DECO,questObjective,monsterZone,nextPortalTo,
+ gainXP,startGame,skillUnlocked,useSkill,applyFx,hitMonster,hurtPlayer,isSolidPx,SOLID,SOLID_RECTS,HOUSES,hitBox,boxFree,nearFree,freePos,drawWorld,drawMap,DECO,pxRaster,pxBlit,PXS,PXPAL,questObjective,monsterZone,nextPortalTo,
  checkAch,loadSlot,setSlot,deleteSlot,slotInfo,LEVEL_CAP,L,STR,titleText,totalKills,questsClaimed,tierRarity,RARITY,doAct,
  BUILDS,COSTUMES,buildActive,buildCost,buyBuild,useBuild,statsFor,critChance,buyCostume,skillCost,skillMult,upgradeSkill,
  /* v2.1.1 */ FRAMES,ACH_BONUS,ACH_STAT,frameDef,frameUnlocked,buyFrame,achBonus,slotMeta:slotInfo,saveToSlot,tryDash,findPath,computeBackingScale,computeLayout,placeLabels,resizeCanvas,toGame,VW:()=>W,VH:()=>H,scaleK:()=>SCX,hitMinLogical,pickButton,uiStack,uiTop,ctlGet:()=>CTL,ctlAdjust,ITEM_DB,dbGet,questZone,monZones,setSafeArea,saGet:()=>SA,drawBestiary,drawControls,drawBag,drawProfile,drawQuests,drawWorldMap,drawShop,drawAch,drawDialogue,drawActionSlot,drawNineSlice,drawHUD,drawLobby,drawSlots,drawClass,drawHowto,drawPetScreen,drawBuild,drawSkill,drawKostum,drawStory,drawCongrats,bestTabSet:v=>{bestTab=v;},STORY,CHAPTERS,chapterState,currentChapter,startStory,drawEnding,drawCodex,onKill,eventSystem,uiChoice,giveItem,setStoryFlag,portalBlocked,elderFirstSeq,merchantSeq,syncStoryFlags,NPCS,claimQuest,openDialogue};}catch(e){}
 </script>
-<script>
-/* PWA service worker — cache-first app shell so the game works fully
- * offline after the first visit. Guarded to http(s) only and fully
- * try/caught: on file:// (downloaded single file) or portals without
- * sw.js this is a silent no-op and the game runs exactly as before. */
-(function () {
-  try {
-    if (!('serviceWorker' in navigator)) return;
-    if (!/^https?:$/.test(location.protocol)) return;
-    window.addEventListener('load', function () {
-      try {
-        navigator.serviceWorker.register('sw.js').catch(function () {});
-      } catch (e) { /* no SW — online-only, game unaffected */ }
-    });
-  } catch (e) { /* registration is an enhancement, never a requirement */ }
-})();
-
-/* PWA install button — fires beforeinstallprompt when the browser offers
- * it; otherwise shows short manual instructions (Android Chrome menu /
- * iPhone Safari Share). Hidden when already installed (standalone). */
-(function () {
-  var MODE = 'overlay';           /* 'dom' (button already in lobby) | 'overlay' (canvas games) */
-  var YFRAC = 0.887;           /* overlay: pill centre as a fraction of canvas height */
-  var ACCENT = '#3e7fe2', ONACCENT = '#ffffff';
-  var deferred = null, installed = false;
-
-  var TXT = {
-    id: {
-      label: '📲 INSTALL APLIKASI',
-      title: '📲 Pasang Petualang Nusa di HP',
-      android: 'Ketuk menu ⋮ di pojok kanan atas browser, lalu pilih "Instal aplikasi" atau "Tambahkan ke Layar utama".',
-      ios: 'Ketuk tombol Bagikan (Share) di Safari, lalu pilih "Tambah ke Layar Utama".',
-      generic: 'Buka menu browser kamu, lalu pilih "Instal aplikasi" / "Tambahkan ke Layar utama".',
-      close: 'Tutup'
-    },
-    en: {
-      label: '📲 INSTALL APP',
-      title: '📲 Install Petualang Nusa on your phone',
-      android: 'Tap the ⋮ menu at the top-right of the browser, then choose "Install app" or "Add to Home screen".',
-      ios: 'Tap the Share button in Safari, then choose "Add to Home Screen".',
-      generic: 'Open your browser menu, then choose "Install app" / "Add to Home screen".',
-      close: 'Close'
-    }
-  };
-
-  function lang() {
-    try { if (typeof SAVE !== 'undefined' && SAVE && SAVE.lang) return String(SAVE.lang).toLowerCase().indexOf('en') === 0 ? 'en' : 'id'; } catch (e) {}
-    try { if (typeof S !== 'undefined' && S && S.lang) return String(S.lang).toLowerCase().indexOf('en') === 0 ? 'en' : 'id'; } catch (e) {}
-    return 'id';
-  }
-  function isStandalone() {
-    try { return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; } catch (e) { return false; }
-  }
-  function isIOS() { return /iphone|ipad|ipod/i.test(navigator.userAgent || ''); }
-  function inLobby() {
-    if (MODE === 'dom') return true; /* the button lives inside the lobby screen itself */
-    try { if (typeof screen !== 'undefined' && typeof screen === 'string') return screen === 'lobby' || screen === 'title'; } catch (e) {}
-    return true;
-  }
-
-  var btn = null, panel = null, panelText = null, panelTitle = null, panelClose = null;
-
-  function buildPanel() {
-    panel = document.createElement('div');
-    panel.style.cssText = 'position:fixed;inset:0;z-index:9998;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.62);padding:20px;box-sizing:border-box;';
-    var card = document.createElement('div');
-    card.style.cssText = 'max-width:340px;width:100%;background:#141a26;color:#eef2f8;border:2px solid ' + ACCENT + ';border-radius:14px;padding:18px 16px 14px;font-family:\'Segoe UI\',system-ui,sans-serif;box-shadow:0 14px 44px rgba(0,0,0,.5);text-align:center;';
-    panelTitle = document.createElement('div');
-    panelTitle.style.cssText = 'font-size:16px;font-weight:700;margin-bottom:8px;';
-    panelText = document.createElement('div');
-    panelText.style.cssText = 'font-size:13.5px;line-height:1.55;color:#c8d4e6;';
-    panelClose = document.createElement('button');
-    panelClose.type = 'button';
-    panelClose.style.cssText = 'margin-top:14px;background:' + ACCENT + ';color:' + ONACCENT + ';border:0;border-radius:9px;padding:9px 22px;font-size:14px;font-weight:700;cursor:pointer;';
-    panelClose.addEventListener('click', function () { panel.style.display = 'none'; });
-    panel.addEventListener('click', function (ev) { if (ev.target === panel) panel.style.display = 'none'; });
-    card.appendChild(panelTitle); card.appendChild(panelText); card.appendChild(panelClose);
-    panel.appendChild(card);
-    document.body.appendChild(panel);
-  }
-
-  function showHelp() {
-    if (!panel) buildPanel();
-    var t = TXT[lang()];
-    panelTitle.textContent = t.title;
-    panelText.textContent = isIOS() ? t.ios : (/android/i.test(navigator.userAgent || '') ? t.android : t.generic);
-    panelClose.textContent = t.close;
-    panel.style.display = 'flex';
-  }
-
-  function onInstallClick() {
-    if (deferred) {
-      var p = deferred; deferred = null;
-      try {
-        p.prompt();
-        if (p.userChoice) p.userChoice.then(function (c) { if (c && c.outcome === 'accepted') { installed = true; refresh(); } }).catch(function () {});
-      } catch (e) { showHelp(); }
-    } else {
-      showHelp();
-    }
-  }
-
-  function ensureButton() {
-    if (MODE === 'dom') {
-      btn = document.getElementById('btnInstall');
-      if (btn && !btn.__pwaBound) { btn.__pwaBound = true; btn.addEventListener('click', onInstallClick); }
-      return btn;
-    }
-    if (!btn) {
-      btn = document.createElement('button');
-      btn.id = 'pwaInstallBtn';
-      btn.type = 'button';
-      btn.style.cssText = 'position:fixed;z-index:9997;transform:translate(-50%,-50%);background:' + ACCENT + ';color:' + ONACCENT + ';border:0;border-radius:999px;padding:8px 18px;font-family:\'Segoe UI\',system-ui,sans-serif;font-size:13.5px;font-weight:700;letter-spacing:.4px;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer;display:none;white-space:nowrap;';
-      btn.addEventListener('click', onInstallClick);
-      document.body.appendChild(btn);
-    }
-    return btn;
-  }
-
-  function refresh() {
-    var b = ensureButton();
-    if (!b) return;
-    var t = TXT[lang()];
-    var span = (MODE === 'dom') ? document.getElementById('btnInstallTxt') : null;
-    var labelEl = span || b;
-    var want = span ? t.label.replace(/^📲\s*/, '') : t.label;
-    if (labelEl.textContent !== want) labelEl.textContent = want;
-    var show = !installed && !isStandalone() && inLobby();
-    if (MODE === 'overlay') {
-      var cv = document.getElementById('cv');
-      if (show && cv) {
-        var r = cv.getBoundingClientRect();
-        if (r.width > 0) {
-          b.style.left = (r.left + r.width / 2) + 'px';
-          b.style.top = (r.top + r.height * YFRAC) + 'px';
-        } else { show = false; }
-      }
-    }
-    b.style.display = show ? '' : 'none';
-  }
-
-  window.addEventListener('beforeinstallprompt', function (e) {
-    try { e.preventDefault(); } catch (err) {}
-    deferred = e; refresh();
-  });
-  window.addEventListener('appinstalled', function () { installed = true; deferred = null; refresh(); });
-  window.addEventListener('resize', refresh);
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { refresh(); });
-  refresh();
-  setInterval(refresh, 600);
-})();
-</script>
-
 </body>
 </html>
